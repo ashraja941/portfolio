@@ -269,3 +269,18 @@ test.describe('phone', () => {
     await expect(page).toHaveURL(/projects\/personal-assistant\/$/);
   });
 });
+
+test('scrolling settles forward onto the next screen but never pulls back', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(HOME);
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, 150);
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => window.scrollY)).toBe(150); // small nudge stays put
+  await page.mouse.wheel(0, 550);
+  const workTop = await page.evaluate(() => {
+    const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    return Math.round(document.getElementById('work')!.getBoundingClientRect().top + window.scrollY - pad);
+  });
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(workTop);
+});

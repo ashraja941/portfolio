@@ -105,6 +105,7 @@ export function initDesktop(signal: AbortSignal) {
   );
 
   initTiling(signal);
+  initSettle(signal);
 
   let raf = 0;
   window.addEventListener(
@@ -119,6 +120,55 @@ export function initDesktop(signal: AbortSignal) {
     },
     { signal },
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Directional settle (large screens)                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Softer than CSS scroll-snap: when scrolling stops and the next screen's top edge is
+ * within a quarter of the viewport *in the direction you were scrolling*, glide onto it.
+ * It never pulls you backwards and leaves you alone in the middle of long content.
+ */
+const SETTLE_RANGE = 0.25;
+const SETTLE_IDLE_MS = 140;
+
+function snapPoints(): number[] {
+  const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+  return [...document.querySelectorAll<HTMLElement>('section[data-ws]:not(.ws-projects), [data-tile-screen]')].map(
+    (el) => Math.round(el.getBoundingClientRect().top + window.scrollY - pad),
+  );
+}
+
+function initSettle(signal: AbortSignal) {
+  let lastY = window.scrollY;
+  let dir = 0;
+  let timer = 0;
+  const settle = () => {
+    if (!isWM() || reduceMotion() || performance.now() < lockUntil || !dir) return;
+    const y = window.scrollY;
+    const range = window.innerHeight * SETTLE_RANGE;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const target = snapPoints()
+      .filter((p) => p >= 0 && p <= max)
+      .find((p) => (dir > 0 ? p > y && p - y <= range : p < y && y - p <= range));
+    if (target === undefined || Math.abs(target - y) < 2) return;
+    lockUntil = performance.now() + 700;
+    window.scrollTo({ top: target, behavior: 'smooth' });
+  };
+  window.addEventListener(
+    'scroll',
+    () => {
+      const y = window.scrollY;
+      if (y !== lastY) dir = Math.sign(y - lastY);
+      lastY = y;
+      clearTimeout(timer);
+      timer = window.setTimeout(settle, SETTLE_IDLE_MS);
+    },
+    { passive: true, signal },
+  );
+  signal.addEventListener('abort', () => clearTimeout(timer));
 }
 
 /* ------------------------------------------------------------------ */
