@@ -1,0 +1,89 @@
+---
+/* Phone / small-window app bar: always-visible search, résumé and email. Hidden on large screens. */
+import { profile, url, resumeUrl, firstName } from '../lib/site';
+---
+
+<header class="topbar" aria-label="Quick actions">
+  <a class="tb-home" href={url('')}>
+    <span class="c-accent">{firstName.toLowerCase()}</span><span class="c-muted">@</span><span class="c-accent2">portfolio</span>
+  </a>
+  <nav class="tb-actions" aria-label="Quick actions">
+    <button type="button" class="tb-btn" data-action="finder" aria-label="Search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg>
+    </button>
+    <a class="tb-btn" href={`mailto:${profile.contact.email}`} aria-label="Email me">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3.5 6.5 8.5 6.5 8.5-6.5"></path></svg>
+    </a>
+    <a class="tb-btn tb-resume" href={resumeUrl} target="_blank" rel="noopener">Résumé</a>
+  </nav>
+</header>
+
+<style>
+  .topbar {
+    display: none;
+  }
+  @media (max-width: 899px) {
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      height: var(--top-h);
+      padding: 0 8px 0 16px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+  }
+  .tb-home {
+    font-weight: 700;
+    font-size: 0.95rem;
+    text-decoration: none;
+  }
+  .tb-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .tb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    color: var(--fg);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+  .tb-btn:active {
+    background: var(--bg-soft);
+  }
+  .tb-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tb-resume {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--on-accent);
+    background: var(--accent);
+    height: 36px;
+    margin-left: 4px;
+  }
+  .tb-resume:hover {
+    text-decoration: none;
+  }
+</style>

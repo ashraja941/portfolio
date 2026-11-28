@@ -5,13 +5,13 @@
  *  - Every shortcut also has a clickable equivalent.
  */
 import { navigate } from 'astro:transitions/client';
-import { LEADER, type ActionId } from '../lib/keys';
+import { LEADER, LEADER_KEY, type ActionId } from '../lib/keys';
 import { site, setMode, isTypingTarget, copyText } from './data';
-import { finderOpen, openFinder, toggleFinder } from './finder';
+import { closeFinder, finderOpen, openFinder, toggleFinder } from './finder';
 import { focusShell } from './shell';
 import { goTo, openExternal } from './commands';
 import { cycleTheme } from './theme';
-import { activateByNumber, activateRelative, currentPane, focusPane, hasDesktop, moveFocus, panes, scrollBy } from './wm';
+import { activateByNumber, activateRelative, currentPane, focusTarget, hasDesktop, moveFocus, panes, scrollBy } from './wm';
 
 /* ---------- toasts ---------- */
 
@@ -150,7 +150,7 @@ function onKeydown(e: KeyboardEvent) {
   }
   if (leader) {
     e.preventDefault();
-    if (k === 'Escape' || k === ' ') return endLeader();
+    if (k === 'Escape' || k === LEADER_KEY) return endLeader();
     if (k.length === 1 || k === '?') return k === '?' ? (endLeader(), openHelp()) : runLeader(k);
     return endLeader();
   }
@@ -161,7 +161,7 @@ function onKeydown(e: KeyboardEvent) {
       e.preventDefault();
       (target as HTMLElement).blur();
       const pane = target?.closest<HTMLElement>('[data-pane]');
-      if (pane) focusPane(pane, { scroll: false });
+      if (pane) focusTarget(pane).focus({ preventScroll: true });
       setMode('NORMAL');
     }
     return;
@@ -196,8 +196,7 @@ function onKeydown(e: KeyboardEvent) {
     case 'i':
       handled();
       return shell();
-    case ' ':
-      if (onControl) return; // Space activates buttons / links natively
+    case LEADER_KEY:
       handled();
       return startLeader();
     case 't':
@@ -308,8 +307,10 @@ export function installKeymap() {
       if (a === 'finder') openFinder();
       else if (a === 'help') toggleHelp();
       else if (a === 'theme-cycle') cycleTheme(1);
+      else if (a === 'email') actions.email();
     }
     if ((e.target as Element).closest('[data-help-close]')) helpDialog()?.close();
+    if ((e.target as Element).closest('[data-finder-close]')) closeFinder();
     // backdrop click closes help
     if (e.target === helpDialog()) helpDialog()?.close();
   });

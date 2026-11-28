@@ -22,9 +22,10 @@
           autocapitalize="off"
         />
         <span class="finder-count c-muted" data-finder-count></span>
+        <button type="button" class="finder-close" data-finder-close aria-label="Close search">esc</button>
       </div>
       <ul id="finder-list" class="finder-list" role="listbox" data-finder-list aria-label="Results"></ul>
-      <p class="finder-foot c-muted">
+      <p class="finder-foot c-muted kb-only">
         <span><span class="kbd">↑</span><span class="kbd">↓</span> move</span>
         <span><span class="kbd">↵</span> open</span>
         <span><span class="kbd">esc</span> close</span>
@@ -100,6 +101,20 @@
     background: transparent;
     border: 0;
     outline: none;
+  }
+  .finder-close {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .finder-close:hover {
+    color: var(--fg);
+    border-color: var(--accent);
   }
   .finder-count {
     font-size: 0.75rem;
@@ -197,7 +212,23 @@
 
   @media (max-width: 760px) {
     .finder {
-      margin-top: 16px;
+      width: 100vw;
+      height: 100dvh;
+      max-height: 100dvh;
+      margin: 0;
+    }
+    .finder-main {
+      border-radius: 0;
+      border-width: 0;
+    }
+    .finder-prompt {
+      padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    }
+    .finder-prompt input {
+      font-size: 16px;
+    }
+    .finder-list :global(li) {
+      min-height: 46px;
     }
     .finder-win {
       grid-template-columns: 1fr;

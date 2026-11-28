@@ -3,8 +3,12 @@ import { DIAGRAMS } from '../lib/diagrams';
 
 interface Props {
   id: string;
+  /** Small inline version (project tiles): no frame, no caption. */
+  compact?: boolean;
 }
-const def = DIAGRAMS[Astro.props.id];
+const { id, compact = false } = Astro.props;
+const def = DIAGRAMS[id];
+const markerId = `arrow-${id}${compact ? '-c' : ''}`;
 const CW = 214; // cell width
 const CH = 104; // cell height
 const BW = 178; // box width
@@ -39,17 +43,17 @@ const tone = (t?: string) => (t === 'accent' || !t ? 'var(--accent)' : `var(--${
 
 {
   def && (
-    <figure class="diagram">
+    <figure class:list={["diagram", { compact }]}>
       <div class="diagram-scroll">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${def.title}: ${def.nodes.map((n) => n.label).join(', ')}`}>
           <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <marker id={markerId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
               <path d="M0 0L10 5L0 10z" fill="var(--muted)" />
             </marker>
           </defs>
           {edges.map((e) => (
             <g class="edge">
-              <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke-dasharray={e.dashed ? '5 5' : undefined} marker-end="url(#arrow)" />
+              <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke-dasharray={e.dashed ? '5 5' : undefined} marker-end={`url(#${markerId})`} />
               {e.label && (
                 <g>
                   <rect x={e.mx - e.label.length * 3.4 - 6} y={e.my - 9} width={e.label.length * 6.8 + 12} height="18" rx="4" />
@@ -78,9 +82,9 @@ const tone = (t?: string) => (t === 'accent' || !t ? 'var(--accent)' : `var(--${
           })}
         </svg>
       </div>
-      <figcaption class="c-muted">
-        {def.title} — high-level view drawn from the project summary.
-      </figcaption>
+      {!compact && (
+        <figcaption class="c-muted">{def.title} — high-level view drawn from the project summary.</figcaption>
+      )}
     </figure>
   )
 }
@@ -144,6 +148,16 @@ const tone = (t?: string) => (t === 'accent' || !t ? 'var(--accent)' : `var(--${
       opacity: 0;
       transform: translateY(6px);
     }
+  }
+  .compact .diagram-scroll {
+    overflow: hidden;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .compact svg {
+    min-width: 0;
+    max-height: 100%;
   }
   figcaption {
     margin-top: 8px;

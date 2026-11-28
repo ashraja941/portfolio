@@ -1,18 +1,21 @@
 /**
- * Window-manager behaviour for the home page: workspaces, pane focus and the
- * BSP tiling animation for the projects workspace (ported from the original site).
+ * Desktop behaviour for the home page: workspaces are stacked screens that scroll
+ * like a normal page (mouse wheel, trackpad, touch, keyboard). This module tracks
+ * the current workspace, moves pane focus, and tiles the projects screens with
+ * Hyprland-style dwindle (see src/lib/tiling.ts).
  */
+import { dwindleLayout, type Rect } from '../lib/tiling';
 
 const WM_QUERY = '(min-width: 900px) and (min-height: 560px)';
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scrollBehavior = (): ScrollBehavior => (reduceMotion() ? 'auto' : 'smooth');
 
-let active = 'home';
-let tiledOnce = false;
+let current = 'home';
 const lastPane = new Map<string, HTMLElement>();
 
 export const isWM = () => document.documentElement.classList.contains('wm');
 export const hasDesktop = () => !!document.querySelector('[data-desktop]');
-export const activeWorkspace = () => active;
+export const activeWorkspace = () => current;
 
 export function workspaces(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('section[data-ws]')];
@@ -22,42 +25,29 @@ export function workspaces(): HTMLElement[] {
 /* Workspaces                                                          */
 /* ------------------------------------------------------------------ */
 
-export function activate(id: string, opts: { focus?: boolean; instant?: boolean; updateHash?: boolean } = {}) {
-  const { focus = true, instant = false, updateHash = true } = opts;
-  const list = workspaces();
-  const idx = list.findIndex((w) => w.id === id);
-  if (idx < 0) return;
-  const target = list[idx]!;
-  active = id;
-
-  if (isWM()) {
-    const desktop = document.querySelector<HTMLElement>('[data-desktop]');
-    if (instant && desktop) {
-      desktop.classList.add('no-anim');
-      requestAnimationFrame(() => requestAnimationFrame(() => desktop.classList.remove('no-anim')));
-    }
-    list.forEach((w, i) => {
-      w.classList.toggle('is-active', i === idx);
-      w.classList.toggle('is-before', i < idx);
-      w.inert = i !== idx;
-    });
-    if (id === 'projects') runTiling();
-  } else if (!instant) {
-    target.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' });
-  }
-
-  if (updateHash) {
-    const hash = id === 'home' ? '' : `#${id}`;
-    history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
-  }
+function setCurrent(id: string, updateHash = true) {
+  current = id;
   document.querySelectorAll<HTMLElement>('[data-ws-link]').forEach((a) => {
     a.setAttribute('aria-current', String(a.dataset.wsLink === id));
   });
+  if (updateHash) {
+    const hash = id === 'home' ? '' : `#${id}`;
+    if (location.hash !== hash) history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
+  }
+}
 
+/** Scroll to a workspace (smoothly unless reduced motion) and focus its first / last-used pane. */
+export function activate(id: string, opts: { focus?: boolean; instant?: boolean } = {}) {
+  const { focus = true, instant = false } = opts;
+  const target = workspaces().find((w) => w.id === id);
+  if (!target) return;
+  setCurrent(id);
+  if (id === 'home') window.scrollTo({ top: 0, behavior: instant ? 'auto' : scrollBehavior() });
+  else target.scrollIntoView({ behavior: instant ? 'auto' : scrollBehavior(), block: 'start' });
   if (focus) {
     const remembered = lastPane.get(id);
     const p = remembered && target.contains(remembered) ? remembered : panes(target)[0];
-    if (p) focusPane(p, { scroll: false });
+    if (p) focusTarget(p).focus({ preventScroll: true });
   }
 }
 
@@ -68,42 +58,33 @@ export function activateByNumber(n: number) {
 
 export function activateRelative(step: number) {
   const list = workspaces();
-  const i = list.findIndex((w) => w.id === active);
-  const next = list[(i + step + list.length) % list.length];
+  const i = Math.max(0, list.findIndex((w) => w.id === current));
+  const next = list[Math.min(list.length - 1, Math.max(0, i + step))];
   if (next) activate(next.id);
-}
-
-/** Reset classes so the layout matches the current mode (called on load + mode change). */
-function applyMode() {
-  const list = workspaces();
-  const tiles = document.querySelector<HTMLElement>('[data-tiles]');
-  if (!isWM()) {
-    list.forEach((w) => {
-      w.classList.remove('is-active', 'is-before');
-      w.inert = false;
-    });
-    if (tiles) {
-      tiles.classList.remove('is-tiled');
-      tiles.querySelectorAll<HTMLElement>('[data-tile]').forEach((t) => {
-        t.removeAttribute('style');
-        t.classList.remove('is-pending');
-      });
-    }
-    tiledOnce = false;
-  }
-  activate(active, { focus: false, instant: true, updateHash: false });
 }
 
 export function initDesktop(signal: AbortSignal) {
   if (!hasDesktop()) return;
-  tiledOnce = false;
   lastPane.clear();
   const fromHash = decodeURIComponent(location.hash.slice(1));
-  active = workspaces().some((w) => w.id === fromHash) ? fromHash : 'home';
-  applyMode();
-  if (!isWM() && fromHash && active === fromHash) {
-    document.getElementById(fromHash)?.scrollIntoView({ block: 'start' });
+  const initial = workspaces().some((w) => w.id === fromHash) ? fromHash : 'home';
+  setCurrent(initial, false);
+  if (initial !== 'home') {
+    // After a view-transition navigation the router may not scroll to the hash for us.
+    requestAnimationFrame(() => document.getElementById(initial)?.scrollIntoView({ block: 'start' }));
   }
+
+  // The workspace crossing the upper-middle of the viewport is "current".
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (e.isIntersecting) setCurrent((e.target as HTMLElement).id);
+    },
+    { rootMargin: '-35% 0px -60% 0px' },
+  );
+  workspaces().forEach((w) => io.observe(w));
+  signal.addEventListener('abort', () => io.disconnect());
+
+  initTiling(signal);
 
   let raf = 0;
   window.addEventListener(
@@ -112,12 +93,8 @@ export function initDesktop(signal: AbortSignal) {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const want = window.matchMedia(WM_QUERY).matches;
-        if (want !== isWM()) {
-          document.documentElement.classList.toggle('wm', want);
-          applyMode();
-        } else if (isWM()) {
-          layoutTiles();
-        }
+        if (want !== isWM()) document.documentElement.classList.toggle('wm', want);
+        relayoutAll();
       });
     },
     { signal },
@@ -128,9 +105,10 @@ export function initDesktop(signal: AbortSignal) {
 /* Panes                                                               */
 /* ------------------------------------------------------------------ */
 
+const visible = (el: HTMLElement) => el.getClientRects().length > 0;
+
 export function panes(scope?: Element): HTMLElement[] {
-  const root = scope ?? (isWM() ? document.querySelector('section[data-ws].is-active') : null) ?? document;
-  return [...root.querySelectorAll<HTMLElement>('[data-pane]')];
+  return [...(scope ?? document).querySelectorAll<HTMLElement>('[data-pane]')].filter(visible);
 }
 
 export function currentPane(): HTMLElement | null {
@@ -141,9 +119,18 @@ export function focusTarget(p: HTMLElement): HTMLElement {
   return p.matches('a, button') ? p : (p.querySelector<HTMLElement>(':scope > .pane-body') ?? p);
 }
 
-export function focusPane(p: HTMLElement, { scroll = true } = {}) {
+/** Focus a pane and bring it into view (its top edge, if it is taller than the viewport). */
+export function focusPane(p: HTMLElement) {
   focusTarget(p).focus({ preventScroll: true });
-  if (scroll && !isWM()) p.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'nearest' });
+  const r = p.getBoundingClientRect();
+  const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 0;
+  const bar = document.querySelector<HTMLElement>('[data-statusbar]')?.offsetHeight ?? 0;
+  const viewBottom = window.innerHeight - bar;
+  if (r.top < top + 4 || r.bottom > viewBottom - 4) {
+    const fits = r.height <= viewBottom - top - 20;
+    const dy = fits && r.top > 0 ? r.bottom - viewBottom + 10 : r.top - top - 10;
+    window.scrollBy({ top: dy, behavior: scrollBehavior() });
+  }
 }
 
 /** Called from a global focusin listener: highlight the pane that owns focus. */
@@ -164,7 +151,14 @@ export function moveFocus(dir: Dir) {
   const list = panes();
   if (!list.length) return;
   const cur = currentPane();
-  if (!cur || !list.includes(cur)) return focusPane(list[0]!);
+  if (!cur || !list.includes(cur)) {
+    // Start from the first pane that is on screen.
+    const onScreen = list.find((p) => {
+      const r = p.getBoundingClientRect();
+      return r.bottom > 0 && r.top < window.innerHeight;
+    });
+    return focusPane(onScreen ?? list[0]!);
+  }
 
   if (!isWM()) {
     const i = list.indexOf(cur);
@@ -173,6 +167,7 @@ export function moveFocus(dir: Dir) {
     return;
   }
 
+  // Geometric search in page coordinates (panes may be off-screen).
   const r = cur.getBoundingClientRect();
   const cx = r.left + r.width / 2;
   const cy = r.top + r.height / 2;
@@ -181,8 +176,6 @@ export function moveFocus(dir: Dir) {
   for (const p of list) {
     if (p === cur) continue;
     const q = p.getBoundingClientRect();
-    const qx = q.left + q.width / 2;
-    const qy = q.top + q.height / 2;
     let primary: number;
     let overlap: number;
     switch (dir) {
@@ -202,9 +195,9 @@ export function moveFocus(dir: Dir) {
         primary = q.top - r.bottom;
         overlap = Math.min(r.right, q.right) - Math.max(r.left, q.left);
     }
-    if (primary < -4) continue; // not in that direction
+    if (primary < -4) continue;
     const offAxis = overlap > 0 ? 0 : -overlap;
-    const score = primary + offAxis * 3 + Math.hypot(qx - cx, qy - cy) * 0.05;
+    const score = primary + offAxis * 3 + Math.hypot(q.left + q.width / 2 - cx, q.top + q.height / 2 - cy) * 0.05;
     if (score < bestScore) {
       bestScore = score;
       best = p;
@@ -213,129 +206,147 @@ export function moveFocus(dir: Dir) {
   if (best) focusPane(best);
 }
 
-/** Scroll the focused pane (desktop) or the page / buffer (elsewhere). */
-export function scrollTarget(): HTMLElement {
-  const pane = currentPane();
-  if (isWM() && pane && pane.closest('section.is-active')) {
-    const body = pane.querySelector<HTMLElement>(':scope > .pane-body');
-    if (body && body.scrollHeight > body.clientHeight) return body;
-  }
-  const root = document.querySelector<HTMLElement>('[data-scroll-root]');
-  if (root && isWM()) return root;
-  return document.scrollingElement as HTMLElement;
-}
-
 export function scrollBy(kind: 'down' | 'up' | 'half-down' | 'half-up' | 'top' | 'bottom') {
-  const el = scrollTarget();
-  const behavior: ScrollBehavior = reduceMotion() ? 'auto' : 'smooth';
-  const h = el === document.scrollingElement ? window.innerHeight : el.clientHeight;
+  const behavior = scrollBehavior();
+  const h = window.innerHeight;
   switch (kind) {
     case 'down':
-      return el.scrollBy({ top: 70, behavior });
+      return window.scrollBy({ top: 70, behavior });
     case 'up':
-      return el.scrollBy({ top: -70, behavior });
+      return window.scrollBy({ top: -70, behavior });
     case 'half-down':
-      return el.scrollBy({ top: h / 2, behavior });
+      return window.scrollBy({ top: h / 2, behavior });
     case 'half-up':
-      return el.scrollBy({ top: -h / 2, behavior });
+      return window.scrollBy({ top: -h / 2, behavior });
     case 'top':
-      return el.scrollTo({ top: 0, behavior });
+      return window.scrollTo({ top: 0, behavior });
     case 'bottom':
-      return el.scrollTo({ top: el.scrollHeight, behavior });
+      return window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
   }
 }
 
 /* ------------------------------------------------------------------ */
-/* BSP tiling for the projects workspace                               */
+/* Dwindle tiling for the projects screens                             */
 /* ------------------------------------------------------------------ */
 
-interface Tile {
-  el: HTMLElement;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-let tiles: Tile[] = [];
-const GAP = 10;
+const ANIM_KEY = 'tiling-played';
+const GAPS = { gapsIn: 5, gapsOut: 0 }; // outer spacing comes from the page gap
+const OPEN_MS = 420; // Hyprland-like window open / move duration
+const STAGGER_MS = 300; // windows open one after another
+const BEZIER = 'cubic-bezier(0.05, 0.9, 0.1, 1.05)';
 
-function layoutTiles() {
-  const box = document.querySelector<HTMLElement>('[data-tiles]');
-  if (!box || !box.classList.contains('is-tiled')) return;
-  const W = box.clientWidth + GAP;
-  const H = box.clientHeight + GAP;
-  for (const t of tiles) {
-    t.el.style.left = `${Math.round(t.x * W)}px`;
-    t.el.style.top = `${Math.round(t.y * H)}px`;
-    t.el.style.width = `${Math.max(0, Math.round(t.w * W) - GAP)}px`;
-    t.el.style.height = `${Math.max(0, Math.round(t.h * H) - GAP)}px`;
-  }
+const screens = () => [...document.querySelectorAll<HTMLElement>('[data-tile-screen]')];
+const tilesOf = (s: HTMLElement) => [...s.querySelectorAll<HTMLElement>(':scope > [data-tile]')];
+const boxOf = (s: HTMLElement): Rect => ({ x: 0, y: 0, w: s.clientWidth, h: s.clientHeight });
+const ids = (n: number) => Array.from({ length: n }, (_, i) => String(i));
+
+function place(el: HTMLElement, r: Rect) {
+  el.style.left = `${r.x}px`;
+  el.style.top = `${r.y}px`;
+  el.style.width = `${r.w}px`;
+  el.style.height = `${r.h}px`;
 }
 
-/** Split the largest tile in two (along its longer on-screen side) to make room for `el`. */
-function addTile(el: HTMLElement, W: number, H: number): Tile {
-  if (!tiles.length) {
-    const t = { el, x: 0, y: 0, w: 1, h: 1 };
-    tiles.push(t);
-    return t;
-  }
-  let target = tiles[0]!;
-  for (const t of tiles) if (t.w * t.h >= target.w * target.h) target = t;
-  const vertical = target.w * W >= target.h * H;
-  let t: Tile;
-  if (vertical) {
-    target.w /= 2;
-    t = { el, x: target.x + target.w, y: target.y, w: target.w, h: target.h };
-  } else {
-    target.h /= 2;
-    t = { el, x: target.x, y: target.y + target.h, w: target.w, h: target.h };
-  }
-  tiles.push(t);
-  return t;
-}
-
-export function runTiling() {
-  const box = document.querySelector<HTMLElement>('[data-tiles]');
-  if (!box || !isWM()) return;
-  if (tiledOnce) return layoutTiles();
-  tiledOnce = true;
-
-  const cards = [...box.querySelectorAll<HTMLElement>('[data-tile]')];
-  const W = box.clientWidth;
-  const H = box.clientHeight;
-  tiles = [];
-  box.classList.add('is-tiled');
-
-  // Simulate the splits first so we know where each new tile ends up, then hand the
-  // cards out in reading order (left→right, top→bottom) so the final grid keeps the
-  // project order, even though tiles appear in split order.
-  tiles = [];
-  const dummies = cards.map(() => document.createElement('div'));
-  dummies.forEach((d) => addTile(d, W, H));
-  const finalRects = tiles.map((t, step) => ({ step, x: t.x, y: t.y }));
-  const reading = [...finalRects].sort((a, b) => a.y - b.y || a.x - b.x);
-  const cardForStep = new Map<number, HTMLElement>();
-  reading.forEach((r, rank) => cardForStep.set(r.step, cards[rank]!));
-  tiles = [];
-
-  if (reduceMotion()) {
-    cards.forEach((_c, i) => addTile(cardForStep.get(i)!, W, H));
-    layoutTiles();
-    return;
-  }
-
-  cards.forEach((c) => c.classList.add('is-pending'));
-  const STAGGER = 115;
-  cards.forEach((_c, i) => {
-    window.setTimeout(() => {
-      const card = cardForStep.get(i)!;
-      const t = addTile(card, box.clientWidth, box.clientHeight);
-      // Place the new tile instantly (it is invisible), animate its neighbour shrinking, then fade it in.
-      card.style.transition = 'none';
-      layoutTiles();
-      void card.offsetWidth;
-      card.style.transition = '';
-      window.setTimeout(() => t.el.classList.remove('is-pending'), i === 0 ? 0 : 200);
-    }, i * STAGGER);
+function layoutScreen(s: HTMLElement) {
+  const tiles = tilesOf(s);
+  const rects = dwindleLayout(ids(tiles.length), boxOf(s), GAPS);
+  tiles.forEach((t, i) => {
+    t.getAnimations().forEach((a) => a.cancel());
+    t.classList.remove('is-pending');
+    const r = rects.get(String(i));
+    if (r) place(t, r);
   });
+}
+
+function relayoutAll() {
+  for (const s of screens()) {
+    if (!isWM()) {
+      s.classList.remove('is-tiled');
+      tilesOf(s).forEach((t) => {
+        t.getAnimations().forEach((a) => a.cancel());
+        t.classList.remove('is-pending');
+        t.style.removeProperty('left');
+        t.style.removeProperty('top');
+        t.style.removeProperty('width');
+        t.style.removeProperty('height');
+      });
+    } else {
+      s.classList.add('is-tiled');
+      layoutScreen(s);
+    }
+  }
+}
+
+/** Open the windows one by one: each new window splits the newest one (dwindle). */
+function animateScreen(s: HTMLElement) {
+  const tiles = tilesOf(s);
+  tiles.forEach((_t, i) => {
+    window.setTimeout(() => {
+      if (!isWM() || !s.classList.contains('is-tiled')) return;
+      const rects = dwindleLayout(ids(i + 1), boxOf(s), GAPS);
+      // Existing windows move/resize from wherever they are right now.
+      for (let j = 0; j < i; j++) {
+        const el = tiles[j]!;
+        const from = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+        el.getAnimations().forEach((a) => a.cancel());
+        const to = rects.get(String(j))!;
+        place(el, to);
+        el.animate(
+          [
+            { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` },
+            { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px` },
+          ],
+          { duration: OPEN_MS, easing: BEZIER },
+        );
+      }
+      // The new window pops in (Hyprland "popin 80%").
+      const el = tiles[i]!;
+      place(el, rects.get(String(i))!);
+      el.classList.remove('is-pending');
+      el.animate([{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'scale(1)' }], {
+        duration: OPEN_MS,
+        easing: BEZIER,
+      });
+    }, i * STAGGER_MS);
+  });
+}
+
+function initTiling(signal: AbortSignal) {
+  const list = screens();
+  if (!list.length) return;
+  if (!isWM()) return relayoutAll();
+
+  let played = false;
+  try {
+    played = sessionStorage.getItem(ANIM_KEY) === '1';
+  } catch {
+    played = true; // no storage: don't risk replaying on every visit
+  }
+  // Decide once per page view: animate only on the first visit of the session.
+  const animate = !played && !reduceMotion();
+
+  for (const s of list) {
+    s.classList.add('is-tiled');
+    if (!animate) {
+      layoutScreen(s);
+      continue;
+    }
+    // Final layout first (so nothing jumps), windows hidden until the screen is seen.
+    layoutScreen(s);
+    tilesOf(s).forEach((t) => t.classList.add('is-pending'));
+    const reveal = () => {
+      io.disconnect();
+      try {
+        sessionStorage.setItem(ANIM_KEY, '1');
+      } catch {
+        /* ignore */
+      }
+      animateScreen(s);
+    };
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && reveal(), { threshold: 0.3 });
+    io.observe(s);
+    // Keyboard users tabbing into a hidden screen: show it immediately.
+    s.addEventListener('focusin', () => s.querySelector('.is-pending') && (io.disconnect(), layoutScreen(s)), { signal });
+    signal.addEventListener('abort', () => io.disconnect());
+  }
 }

@@ -1,7 +1,7 @@
 ---
 import { firstName } from '../lib/site';
 const user = firstName.toLowerCase();
-const suggestions = ['help', 'ls projects', 'open snooze', 'theme', 'sudo hire-me'];
+const suggestions = ['help', 'ls projects', 'open snooze', 'cat about', 'theme', 'sudo hire-me'];
 ---
 
 <div class="shell" data-shell>
@@ -44,6 +44,10 @@ const suggestions = ['help', 'ls projects', 'open snooze', 'theme', 'sudo hire-m
     cursor: text;
   }
   .shell-out {
+    max-height: 42vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -64,7 +68,8 @@ const suggestions = ['help', 'ls projects', 'open snooze', 'theme', 'sudo hire-m
     gap: 6px;
   }
   .shell-out :global(.shell-cmd) {
-    padding: 0.05rem 0.45rem;
+    min-height: 28px;
+    padding: 0.05rem 0.55rem;
     font: inherit;
     font-size: 0.82rem;
     color: var(--accent-2);
@@ -114,6 +119,11 @@ const suggestions = ['help', 'ls projects', 'open snooze', 'theme', 'sudo hire-m
     background: transparent;
     border: 0;
     outline: none;
+  }
+  @media (max-width: 899px), (pointer: coarse) {
+    .shell-input {
+      font-size: 16px;
+    }
   }
   .shell-input::placeholder {
     color: var(--muted);

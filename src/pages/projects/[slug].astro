@@ -31,7 +31,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     <nav class="pane case-tree" aria-label="All projects" data-title="~/projects">
       <header class="pane-bar"><span class="pane-title">~/projects</span></header>
       <div class="pane-body">
-        <a class="tree-up" href={url('#projects')}>../ <span class="c-muted">(q)</span></a>
+        <a class="tree-up" href={url('#projects')}>../ <span class="c-muted">back to all projects</span></a>
         <ul role="list">
           {
             all.map((x) => (
@@ -49,7 +49,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     <article class="pane case-buf is-focused" data-pane data-title="README.md" aria-labelledby="case-title">
       <header class="pane-bar">
         <span class="pane-title">README.md</span>
-        <span class="pane-hint">
+        <span class="pane-hint kb-only">
           <span class="kbd">j</span><span class="kbd">k</span> scroll · <span class="kbd">[</span><span class="kbd">]</span> prev/next ·
           <span class="kbd">q</span> back
         </span>
@@ -133,26 +133,25 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     gap: var(--gap);
     max-width: 1120px;
     margin: 0 auto;
-    padding: 16px 16px calc(var(--bar-h) + 32px);
+    padding: calc(var(--top-h) + 16px) 16px calc(var(--bar-h) + 32px);
   }
   .case-tree {
     display: none;
   }
   :global(html.wm) .case {
-    position: fixed;
-    inset: 0 0 var(--bar-h) 0;
     max-width: none;
-    padding: var(--gap);
+    padding: var(--gap) var(--gap) calc(var(--bar-h) + var(--gap));
     grid-template-columns: 250px minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
   }
   :global(html.wm) .case-tree {
     display: flex;
+    position: sticky;
+    top: var(--gap);
+    max-height: calc(100dvh - var(--bar-h) - var(--gap) * 2);
   }
-  :global(html.wm) .case-body {
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+  :global(html.wm) .case-buf {
+    min-height: calc(100dvh - var(--bar-h) - var(--gap) * 2);
   }
   .case-tree ul {
     margin: 6px 0 0;
@@ -162,7 +161,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
   .case-tree li a,
   .tree-up {
     display: block;
-    padding: 3px 8px;
+    padding: 5px 8px;
     border-radius: 5px;
     color: var(--blue);
     overflow: hidden;

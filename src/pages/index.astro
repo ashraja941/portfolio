@@ -2,16 +2,22 @@
 import Base from '../layouts/Base.astro';
 import Pane from '../components/Pane.astro';
 import Neofetch from '../components/Neofetch.astro';
+import Highlights from '../components/Highlights.astro';
 import Shell from '../components/Shell.astro';
 import SkillsTree from '../components/SkillsTree.astro';
 import GitLog from '../components/GitLog.astro';
 import EduBuffer from '../components/EduBuffer.astro';
 import ProjectTile from '../components/ProjectTile.astro';
 import StatusBar from '../components/StatusBar.astro';
-import { profile, getProjects, projectUrl, resumeUrl, WORKSPACES, firstName } from '../lib/site';
+import { profile, getProjects, resumeUrl, WORKSPACES, firstName } from '../lib/site';
 
 const projects = await getProjects();
-const featured = projects.slice(0, 3);
+// Dwindle gets cramped past four windows, so projects are tiled four per screen,
+// most important first (the first window in each screen gets the biggest tile).
+const screens = [
+  { id: 'featured', label: 'Featured projects', items: projects.slice(0, 4) },
+  { id: 'more', label: 'More projects', items: projects.slice(4) },
+].filter((s) => s.items.length);
 const ws = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]));
 const c = profile.contact;
 const user = firstName.toLowerCase();
@@ -23,23 +29,26 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
     <section class="workspace" id="home" data-ws="home" aria-labelledby="ws-home">
       <h2 class="ws-heading" id="ws-home"><span class="ws-num">{ws.home.num}</span> ~</h2>
       <Pane title="neofetch" area="neo"><Neofetch /></Pane>
-      <Pane title="zsh" area="shell" hint="press : to type"><Shell /></Pane>
-      <Pane title="featured" area="feat">
-        <p class="c-muted ls-cmd">$ ls -lt ~/projects | head -3</p>
-        <ul role="list" class="ls">
-          {
-            featured.map((p) => (
-              <li>
-                <span class="c-muted perm">drwxr-xr-x</span>
-                <span class="c-yellow">{p.data.year}</span>
-                <a href={projectUrl(p)}>{p.id}/</a>
-                <span class="c-muted stack">{p.data.stack.slice(0, 2).join(', ')}</span>
-              </li>
-            ))
-          }
-        </ul>
-        <a class="ls-all" href="#projects">ls ~/projects <span class="c-muted">({projects.length}) →</span></a>
-      </Pane>
+      <Pane title="highlights" area="hl"><Highlights /></Pane>
+      <Pane title="zsh" area="shell" hint="press : to type" class="shell-pane"><Shell /></Pane>
+    </section>
+
+    <section class="workspace" id="work" data-ws="work" aria-labelledby="ws-work">
+      <h2 class="ws-heading" id="ws-work"><span class="ws-num">{ws.work.num}</span> ~/work</h2>
+      <Pane title="git log"><GitLog /></Pane>
+    </section>
+
+    <section class="workspace ws-projects" id="projects" data-ws="projects" aria-labelledby="ws-projects">
+      <h2 class="ws-heading" id="ws-projects"><span class="ws-num">{ws.projects.num}</span> ~/projects</h2>
+      {
+        screens.map((s, si) => (
+          <div class="tile-screen" data-tile-screen={s.id} role="group" aria-label={s.label}>
+            {s.items.map((p, i) => (
+              <ProjectTile project={p} index={si * 4 + i} big={i === 0} />
+            ))}
+          </div>
+        ))
+      }
     </section>
 
     <section class="workspace" id="about" data-ws="about" aria-labelledby="ws-about">
@@ -54,18 +63,6 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
         </div>
       </Pane>
       <Pane title="skills"><SkillsTree /></Pane>
-    </section>
-
-    <section class="workspace" id="work" data-ws="work" aria-labelledby="ws-work">
-      <h2 class="ws-heading" id="ws-work"><span class="ws-num">{ws.work.num}</span> ~/work</h2>
-      <Pane title="git log"><GitLog /></Pane>
-    </section>
-
-    <section class="workspace" id="projects" data-ws="projects" aria-labelledby="ws-projects">
-      <h2 class="ws-heading" id="ws-projects"><span class="ws-num">{ws.projects.num}</span> ~/projects</h2>
-      <div class="tiles" data-tiles>
-        {projects.map((p, i) => <ProjectTile project={p} index={i} />)}
-      </div>
     </section>
 
     <section class="workspace" id="education" data-ws="education" aria-labelledby="ws-education">
@@ -101,6 +98,11 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
           <p class="c-muted">--- {user} ping statistics ---</p>
           <p class="c-muted">3 channels open, 0% packet loss</p>
         </div>
+        <div class="contact-actions">
+          <a class="btn btn-primary" href={`mailto:${c.email}`}>Email me</a>
+          <a class="btn" href={c.linkedin_url} target="_blank" rel="noopener">LinkedIn</a>
+          <a class="btn" href={c.github_url} target="_blank" rel="noopener">GitHub</a>
+        </div>
         <p class="prose contact-note">
           Thanks for visiting my portfolio! I’m always excited to connect with people who share a passion for technology, AI, or
           building meaningful products. Whether you have an opportunity, want to collaborate, or just want to say hello — feel free to
@@ -117,7 +119,7 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
           <p class="c-muted">Experience, projects, education and skills in one PDF.</p>
           <div class="resume-actions">
             <a class="btn btn-primary" href={resumeUrl} target="_blank" rel="noopener" data-primary>
-              Open résumé <span class="kbd">SPC r</span>
+              Open résumé <span class="kbd">, r</span>
             </a>
             <a class="btn" href={resumeUrl} download="Ashwin-Raja-Resume.pdf">Download</a>
           </div>
@@ -129,49 +131,10 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
 </Base>
 
 <style>
-  .ls-cmd,
   .cmdline {
     font-size: 0.82rem;
     margin-bottom: 10px;
   }
-  .ls {
-    display: grid;
-    gap: 4px;
-    margin: 0;
-    padding: 0;
-    font-size: 0.88rem;
-  }
-  .ls li {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    gap: 1.2ch;
-    align-items: baseline;
-  }
-  .ls a {
-    color: var(--blue);
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .ls .stack {
-    font-size: 0.78rem;
-  }
-  .ls-all {
-    display: inline-block;
-    margin-top: 12px;
-    font-size: 0.85rem;
-  }
-  @media (max-width: 520px) {
-    .ls .perm,
-    .ls .stack {
-      display: none;
-    }
-    .ls li {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-  }
-
   .about-name {
     font-size: 1.35rem;
     line-height: 1.25;
@@ -185,33 +148,31 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
     margin-bottom: 16px;
   }
 
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  /* Projects: stacked cards on small screens; dwindle-tiled screens on large ones. */
+  .ws-projects {
     gap: var(--gap);
   }
-  :global(html.wm) .tiles {
+  .tile-screen {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    gap: var(--gap);
+  }
+  :global(html.wm) .tile-screen {
     position: relative;
-    height: 100%;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: max(560px, calc(100dvh - var(--bar-h) - var(--gap) * 2));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: minmax(0, 1fr);
   }
-  :global(html.wm) .tiles.is-tiled {
+  :global(html.wm) .tile-screen.is-tiled {
     display: block;
   }
-  :global(html.wm) .tiles.is-tiled > :global(.project-tile) {
+  :global(html.wm) .tile-screen.is-tiled > :global(.project-tile) {
     position: absolute;
-    transition:
-      left 300ms var(--ease),
-      top 300ms var(--ease),
-      width 300ms var(--ease),
-      height 300ms var(--ease),
-      opacity 260ms var(--ease),
-      border-color var(--dur) var(--ease),
-      box-shadow var(--dur) var(--ease);
+    transform-origin: center;
   }
-  :global(html.wm) .tiles.is-tiled > :global(.project-tile.is-pending) {
+  :global(html.wm) .tile-screen.is-tiled > :global(.project-tile.is-pending) {
     opacity: 0;
+    pointer-events: none;
   }
 
   .ping {
@@ -228,8 +189,14 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
   .copy-hint.is-copied {
     color: var(--green);
   }
+  .contact-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 18px;
+  }
   .contact-note {
-    margin-top: 20px;
+    margin-top: 18px;
     color: var(--muted);
     font-size: 0.95rem;
   }
