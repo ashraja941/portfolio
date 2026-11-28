@@ -11,6 +11,8 @@ const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 const scrollBehavior = (): ScrollBehavior => (reduceMotion() ? 'auto' : 'smooth');
 
 let current = 'home';
+// While a scripted smooth scroll runs, ignore the sections it passes through.
+let lockUntil = 0;
 const lastPane = new Map<string, HTMLElement>();
 
 export const isWM = () => document.documentElement.classList.contains('wm');
@@ -42,6 +44,7 @@ export function activate(id: string, opts: { focus?: boolean; instant?: boolean 
   const target = workspaces().find((w) => w.id === id);
   if (!target) return;
   setCurrent(id);
+  lockUntil = instant || reduceMotion() ? 0 : performance.now() + 1000;
   if (id === 'home') window.scrollTo({ top: 0, behavior: instant ? 'auto' : scrollBehavior() });
   else target.scrollIntoView({ behavior: instant ? 'auto' : scrollBehavior(), block: 'start' });
   if (focus) {
@@ -77,12 +80,29 @@ export function initDesktop(signal: AbortSignal) {
   // The workspace crossing the upper-middle of the viewport is "current".
   const io = new IntersectionObserver(
     (entries) => {
+      if (performance.now() < lockUntil) return;
       for (const e of entries) if (e.isIntersecting) setCurrent((e.target as HTMLElement).id);
     },
     { rootMargin: '-35% 0px -60% 0px' },
   );
   workspaces().forEach((w) => io.observe(w));
   signal.addEventListener('abort', () => io.disconnect());
+
+  // A short last section never reaches the trigger line: treat the page bottom as "last section".
+  const unlock = () => (lockUntil = 0);
+  window.addEventListener('scrollend', unlock, { signal });
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (performance.now() < lockUntil) return;
+      const el = document.documentElement;
+      if (el.scrollTop > 0 && el.scrollTop + window.innerHeight >= el.scrollHeight - 2) {
+        const last = workspaces().at(-1);
+        if (last) setCurrent(last.id);
+      }
+    },
+    { passive: true, signal },
+  );
 
   initTiling(signal);
 
@@ -334,19 +354,31 @@ function initTiling(signal: AbortSignal) {
     // Final layout first (so nothing jumps), windows hidden until the screen is seen.
     layoutScreen(s);
     tilesOf(s).forEach((t) => t.classList.add('is-pending'));
-    const reveal = () => {
+    let done = false;
+    const reveal = (play: boolean) => {
+      if (done) return;
+      done = true;
       io.disconnect();
       try {
         sessionStorage.setItem(ANIM_KEY, '1');
       } catch {
         /* ignore */
       }
-      animateScreen(s);
+      if (play) animateScreen(s);
+      else layoutScreen(s);
     };
-    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && reveal(), { threshold: 0.3 });
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && reveal(true), { threshold: 0.3 });
     io.observe(s);
-    // Keyboard users tabbing into a hidden screen: show it immediately.
-    s.addEventListener('focusin', () => s.querySelector('.is-pending') && (io.disconnect(), layoutScreen(s)), { signal });
+    // Focus arriving inside a still-hidden screen: play if it is on screen, otherwise show it immediately.
+    s.addEventListener(
+      'focusin',
+      () => {
+        if (performance.now() < lockUntil) return; // a smooth scroll is bringing it into view
+        const r = s.getBoundingClientRect();
+        reveal(r.top < window.innerHeight * 0.7 && r.bottom > 0);
+      },
+      { signal },
+    );
     signal.addEventListener('abort', () => io.disconnect());
   }
 }
