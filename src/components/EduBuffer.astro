@@ -1,0 +1,104 @@
+---
+/* A school rendered like a markdown buffer in Neovim: line-number gutter + syntax colours. */
+interface Props {
+  school: {
+    degree: string;
+    field: string;
+    institution: string;
+    location: string;
+    grad_year: number;
+    gpa: number;
+    subjects: string[];
+  };
+}
+const { school } = Astro.props;
+type Line = { kind: 'h1' | 'kv' | 'blank' | 'h2' | 'li'; k?: string; v?: string };
+const lines: Line[] = [
+  { kind: 'h1', v: `${school.degree} in ${school.field}` },
+  { kind: 'blank' },
+  { kind: 'kv', k: 'Institution', v: school.institution },
+  { kind: 'kv', k: 'Location', v: school.location },
+  { kind: 'kv', k: 'Graduated', v: String(school.grad_year) },
+  { kind: 'kv', k: 'GPA', v: String(school.gpa) },
+  { kind: 'blank' },
+  { kind: 'h2', v: 'Relevant coursework' },
+  ...school.subjects.map((s) => ({ kind: 'li' as const, v: s })),
+];
+---
+
+<div class="buf">
+  {
+    lines.map((l) => (
+      <div class:list={['ln', l.kind]}>
+        {l.kind === 'h1' && (
+          <h3>
+            <span class="mk"># </span>
+            {l.v}
+          </h3>
+        )}
+        {l.kind === 'h2' && (
+          <h4>
+            <span class="mk">## </span>
+            {l.v}
+          </h4>
+        )}
+        {l.kind === 'kv' && (
+          <p>
+            <span class="mk">- </span>
+            <strong class="c-orange">**{l.k}:**</strong> {l.v}
+          </p>
+        )}
+        {l.kind === 'li' && (
+          <p>
+            <span class="mk">- </span>
+            {l.v}
+          </p>
+        )}
+        {l.kind === 'blank' && <p aria-hidden="true">&nbsp;</p>}
+      </div>
+    ))
+  }
+  <div class="ln tilde" aria-hidden="true"><p class="c-blue">~</p></div>
+  <div class="ln tilde" aria-hidden="true"><p class="c-blue">~</p></div>
+</div>
+
+<style>
+  .buf {
+    counter-reset: ln;
+    font-size: 0.9rem;
+  }
+  .ln {
+    display: grid;
+    grid-template-columns: 3.5ch minmax(0, 1fr);
+    gap: 1.2ch;
+    line-height: 1.75;
+  }
+  .ln:not(.tilde)::before {
+    counter-increment: ln;
+    content: counter(ln);
+    text-align: right;
+    color: var(--muted);
+    opacity: 0.6;
+  }
+  .ln.tilde::before {
+    content: '';
+  }
+  h3,
+  h4 {
+    margin: 0;
+    font: inherit;
+    font-weight: 700;
+  }
+  h3 {
+    color: var(--accent);
+  }
+  h4 {
+    color: var(--accent-2);
+  }
+  .mk {
+    color: var(--muted);
+  }
+  strong {
+    font-weight: 600;
+  }
+</style>

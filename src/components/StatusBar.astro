@@ -1,0 +1,215 @@
+---
+import { WORKSPACES, url } from '../lib/site';
+
+interface Props {
+  variant?: 'desktop' | 'buffer';
+  path?: string;
+}
+const { variant = 'desktop', path } = Astro.props;
+---
+
+<footer class:list={['statusbar', `sb-${variant}`]} data-statusbar>
+  <span class="sb-mode" data-mode aria-live="polite">NORMAL</span>
+  {
+    variant === 'desktop' ? (
+      <nav class="sb-ws" aria-label="Workspaces">
+        {WORKSPACES.map((w) => (
+          <a class="sb-ws-item" href={`#${w.id}`} data-ws-link={w.id} title={`${w.title} (${w.num})`}>
+            <span class="n">{w.num}</span>
+            <span class="l">{w.label}</span>
+          </a>
+        ))}
+      </nav>
+    ) : (
+      <nav class="sb-crumbs" aria-label="Breadcrumb">
+        <a href={url('#projects')} data-back>
+          ~/projects
+        </a>
+        <span class="c-muted">/</span>
+        <span class="sb-path">{path}</span>
+      </nav>
+    )
+  }
+  {variant === 'desktop' && <span class="sb-pane c-muted" data-pane-name></span>}
+  <span class="sb-spacer"></span>
+  <button type="button" class="sb-btn" data-action="finder" aria-label="Open search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg>
+    <span class="sb-btn-label"><span data-mod>Ctrl</span> K</span>
+  </button>
+  <span class="sb-branch c-muted" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2"></circle><circle cx="6" cy="19" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><path d="M6 7.2v9.6M18 10.2c0 4-6 3.5-11 7"></path></svg>
+    main
+  </span>
+  <button type="button" class="sb-btn sb-theme" data-action="theme-cycle" aria-label="Change colorscheme">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.8-.4-1.3.4-2.7 1.8-2.7H17a4 4 0 0 0 4-4C21 7 17 3 12 3Z"></path><circle cx="7.5" cy="11" r="1.2"></circle><circle cx="11" cy="7.3" r="1.2"></circle><circle cx="15.8" cy="8.6" r="1.2"></circle></svg>
+    <span class="sb-btn-label" data-theme-name>Gruvbox Dark</span>
+  </button>
+  {variant === 'buffer' && <span class="sb-pct" data-scroll-pct>Top</span>}
+  <time class="sb-clock" data-clock></time>
+  <button type="button" class="sb-btn sb-help" data-action="help" aria-label="Keyboard shortcuts">
+    <span class="kbd">?</span><span class="sb-btn-label">keys</span>
+  </button>
+</footer>
+
+<style>
+  .statusbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: var(--bar-h);
+    padding: 0 6px 0 0;
+    font-size: 0.78rem;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .sb-mode {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--on-accent);
+    background: var(--mode-c, var(--accent));
+    transition: background-color 160ms var(--ease);
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%);
+    padding-right: 18px;
+  }
+  :global(html[data-mode='INSERT']) .sb-mode {
+    --mode-c: var(--green);
+  }
+  :global(html[data-mode='FINDER']) .sb-mode {
+    --mode-c: var(--purple);
+  }
+  :global(html[data-mode='LEADER']) .sb-mode {
+    --mode-c: var(--yellow);
+  }
+  .sb-ws,
+  .sb-crumbs {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sb-crumbs {
+    gap: 6px;
+  }
+  .sb-path {
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .sb-ws-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    color: var(--muted);
+    border-radius: 5px;
+    text-decoration: none;
+    transition:
+      color 160ms var(--ease),
+      background-color 160ms var(--ease);
+  }
+  .sb-ws-item:hover {
+    color: var(--fg);
+    background: var(--bg-soft);
+    text-decoration: none;
+  }
+  .sb-ws-item .n {
+    font-weight: 700;
+  }
+  .sb-ws-item[aria-current='true'] {
+    color: var(--on-accent);
+    background: var(--accent-2);
+  }
+  .sb-pane {
+    margin-left: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sb-spacer {
+    flex: 1;
+  }
+  .sb-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: inherit;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .sb-btn:hover {
+    color: var(--fg);
+    background: var(--bg-soft);
+  }
+  .sb-btn svg,
+  .sb-branch svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .sb-branch {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 8px;
+  }
+  .sb-pct,
+  .sb-clock {
+    padding: 0 8px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .sb-pct {
+    color: var(--fg);
+    min-width: 5ch;
+    text-align: right;
+  }
+
+  @media (max-width: 899px) {
+    .sb-branch,
+    .sb-clock,
+    .sb-pane {
+      display: none;
+    }
+  }
+  @media (max-width: 640px) {
+    .sb-mode {
+      display: none;
+    }
+    .sb-ws {
+      margin-left: 2px;
+    }
+    .sb-ws-item {
+      flex-direction: column;
+      gap: 0;
+      padding: 1px 7px;
+      line-height: 1.15;
+      font-size: 0.68rem;
+    }
+    .sb-btn-label {
+      display: none;
+    }
+    .sb-help {
+      display: none;
+    }
+  }
+</style>

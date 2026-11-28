@@ -1,0 +1,99 @@
+---
+import { profile } from '../lib/site';
+const cats = Object.entries(profile.skills) as Array<[string, string[]]>;
+---
+
+<div class="tree">
+  <p class="tree-root"><span class="c-blue">~/skills</span></p>
+  <ul role="list">
+    {
+      cats.map(([cat, items]) => (
+        <li>
+          <span class="dir">{cat}/</span>
+          <ul role="list">
+            {items.map((s, i) => (
+              <li class:list={['leaf', i < 2 ? 'strong' : 'mid']}>
+                <span>{s}</span>
+                <span class="lvl" title={i < 2 ? 'strong' : 'intermediate'} aria-label={i < 2 ? 'strong' : 'intermediate'} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="legend c-muted">
+    <span class="dot strong"></span> strong <span class="dot mid"></span> intermediate
+  </p>
+</div>
+
+<style>
+  .tree {
+    font-size: 0.88rem;
+  }
+  .tree ul {
+    margin: 0;
+    padding-left: 1.4ch;
+  }
+  .tree > ul {
+    padding-left: 0.6ch;
+  }
+  .tree li {
+    position: relative;
+    padding-left: 3ch;
+    line-height: 1.75;
+  }
+  /* CSS connectors instead of box-drawing glyphs: always aligned. */
+  .tree li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2.2ch;
+    height: 0.9em;
+    border-left: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .tree li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.9em;
+    bottom: 0;
+    border-left: 1px solid var(--border);
+  }
+  .dir {
+    color: var(--purple);
+    font-weight: 600;
+  }
+  .leaf {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .lvl,
+  .dot {
+    display: inline-block;
+    width: 0.55em;
+    height: 0.55em;
+    border-radius: 50%;
+  }
+  .strong .lvl,
+  .dot.strong {
+    background: var(--green);
+  }
+  .mid .lvl,
+  .dot.mid {
+    background: var(--orange);
+  }
+  .legend {
+    margin-top: 0.8rem;
+    font-size: 0.78rem;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .legend .dot.mid {
+    margin-left: 0.6rem;
+  }
+</style>

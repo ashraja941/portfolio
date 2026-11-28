@@ -1,0 +1,94 @@
+---
+/*
+ * Neofetch-style "AR" logo (figlet "ANSI Shadow"), drawn as SVG instead of text
+ * so block and box-drawing glyphs line up exactly whatever font is available.
+ */
+const ART = [
+  ' █████╗ ██████╗ ',
+  '██╔══██╗██╔══██╗',
+  '███████║██████╔╝',
+  '██╔══██║██╔══██╗',
+  '██║  ██║██║  ██║',
+  '╚═╝  ╚═╝╚═╝  ╚═╝',
+];
+
+const W = 10; // cell width
+const H = 20; // cell height
+const O = 2.2; // half-gap between the two strokes of a double line
+
+type Arms = { h?: 'L' | 'R'; v?: 'U' | 'D' };
+const CORNERS: Record<string, Arms> = {
+  '╔': { h: 'R', v: 'D' },
+  '╗': { h: 'L', v: 'D' },
+  '╚': { h: 'R', v: 'U' },
+  '╝': { h: 'L', v: 'U' },
+};
+
+const rows = ART.map((line, r) => {
+  const blocks: string[] = [];
+  const strokes: string[] = [];
+  [...line].forEach((ch, c) => {
+    const x = c * W;
+    const y = r * H;
+    const cx = x + W / 2;
+    const cy = y + H / 2;
+    if (ch === '█') {
+      blocks.push(`M${x} ${y}h${W}v${H}h-${W}z`);
+    } else if (ch === '═') {
+      strokes.push(`M${x} ${cy - O}H${x + W}M${x} ${cy + O}H${x + W}`);
+    } else if (ch === '║') {
+      strokes.push(`M${cx - O} ${y}V${y + H}M${cx + O} ${y}V${y + H}`);
+    } else if (CORNERS[ch]) {
+      const { h, v } = CORNERS[ch];
+      const xe = h === 'L' ? x : x + W;
+      const ye = v === 'U' ? y : y + H;
+      for (const s of [1, -1]) {
+        const yo = (v === 'D' ? -1 : 1) * s * O;
+        const xo = (h === 'L' ? 1 : -1) * s * O;
+        strokes.push(`M${xe} ${cy + yo}H${cx + xo}V${ye}`);
+      }
+    }
+  });
+  return { blocks: blocks.join(''), strokes: strokes.join('') };
+});
+
+const cols = Math.max(...ART.map((l) => [...l].length));
+const vbW = cols * W;
+const vbH = ART.length * H;
+---
+
+<svg class="logo" viewBox={`-2 -2 ${vbW + 4} ${vbH + 4}`} role="img" aria-label="AR monogram" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="logo-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" style="stop-color: var(--accent)"></stop>
+      <stop offset="1" style="stop-color: var(--accent-2)"></stop>
+    </linearGradient>
+  </defs>
+  {
+    rows.map((row, i) => (
+      <g class="logo-row" style={`--i:${i}`}>
+        <path d={row.strokes} fill="none" stroke="var(--muted)" stroke-width="1.1" stroke-linecap="square" opacity="0.45" />
+        <path d={row.blocks} fill="url(#logo-grad)" />
+      </g>
+    ))
+  }
+</svg>
+
+<style>
+  .logo {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  :global(html.boot) .logo-row {
+    animation: logo-in 420ms var(--ease) both;
+    animation-delay: calc(var(--i) * 55ms);
+  }
+  @keyframes logo-in {
+    from {
+      opacity: 0;
+      transform: translateX(-8px);
+    }
+  }
+</style>

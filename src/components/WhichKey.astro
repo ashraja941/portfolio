@@ -1,0 +1,80 @@
+---
+import { LEADER } from '../lib/keys';
+---
+
+<div class="whichkey" data-whichkey hidden role="dialog" aria-label="Leader key menu">
+  <p class="wk-head"><span class="kbd">SPC</span> <span class="c-muted">then…</span></p>
+  <ul role="list" class="wk-grid">
+    {
+      LEADER.map((k) => (
+        <li>
+          <button type="button" data-leader={k.key}>
+            <span class="wk-key">{k.key}</span>
+            <span class="c-muted">→</span>
+            <span>{k.label}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  <p class="wk-foot c-muted"><span class="kbd">esc</span> cancel</p>
+</div>
+
+<style>
+  .whichkey {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--bar-h) + 12px);
+    z-index: 60;
+    width: min(640px, calc(100vw - 32px));
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    background: var(--bg);
+    border: 1.5px solid var(--yellow);
+    border-radius: var(--radius);
+    box-shadow: 0 20px 50px -18px rgb(0 0 0 / 0.55);
+    transform: translateX(-50%);
+    animation: wk-in 160ms var(--ease);
+  }
+  .whichkey[hidden] {
+    display: none;
+  }
+  .wk-head {
+    margin-bottom: 8px;
+  }
+  .wk-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 2px 12px;
+    margin: 0;
+    padding: 0;
+  }
+  .wk-grid button {
+    display: flex;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 3px 6px;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .wk-grid button:hover {
+    background: var(--bg-soft);
+  }
+  .wk-key {
+    color: var(--yellow);
+    font-weight: 800;
+  }
+  .wk-foot {
+    margin-top: 8px;
+    font-size: 0.75rem;
+  }
+  @keyframes wk-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 8px);
+    }
+  }
+</style>

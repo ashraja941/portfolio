@@ -1,0 +1,152 @@
+---
+import { DIAGRAMS } from '../lib/diagrams';
+
+interface Props {
+  id: string;
+}
+const def = DIAGRAMS[Astro.props.id];
+const CW = 214; // cell width
+const CH = 104; // cell height
+const BW = 178; // box width
+const BH = 58; // box height
+const PAD = 12;
+
+const centre = (n: { x: number; y: number }) => ({ x: PAD + n.x * CW + CW / 2, y: PAD + n.y * CH + CH / 2 });
+
+const edges = def
+  ? def.edges.map((e) => {
+      const a = def.nodes.find((n) => n.id === e.from)!;
+      const b = def.nodes.find((n) => n.id === e.to)!;
+      const p = centre(a);
+      const q = centre(b);
+      const dx = q.x - p.x;
+      const dy = q.y - p.y;
+      // Clip the centre-to-centre line to each box's border.
+      const s = Math.min(dx ? BW / 2 / Math.abs(dx) : Infinity, dy ? BH / 2 / Math.abs(dy) : Infinity);
+      const len = Math.hypot(dx, dy);
+      const gap = 6 / len;
+      const x1 = p.x + dx * (s + gap / 2);
+      const y1 = p.y + dy * (s + gap / 2);
+      const x2 = q.x - dx * (s + gap);
+      const y2 = q.y - dy * (s + gap);
+      return { ...e, x1, y1, x2, y2, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 };
+    })
+  : [];
+const W = def ? def.cols * CW + PAD * 2 : 0;
+const H = def ? def.rows * CH + PAD * 2 : 0;
+const tone = (t?: string) => (t === 'accent' || !t ? 'var(--accent)' : `var(--${t})`);
+---
+
+{
+  def && (
+    <figure class="diagram">
+      <div class="diagram-scroll">
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${def.title}: ${def.nodes.map((n) => n.label).join(', ')}`}>
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0L10 5L0 10z" fill="var(--muted)" />
+            </marker>
+          </defs>
+          {edges.map((e) => (
+            <g class="edge">
+              <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke-dasharray={e.dashed ? '5 5' : undefined} marker-end="url(#arrow)" />
+              {e.label && (
+                <g>
+                  <rect x={e.mx - e.label.length * 3.4 - 6} y={e.my - 9} width={e.label.length * 6.8 + 12} height="18" rx="4" />
+                  <text x={e.mx} y={e.my + 4}>
+                    {e.label}
+                  </text>
+                </g>
+              )}
+            </g>
+          ))}
+          {def.nodes.map((n, i) => {
+            const c = centre(n);
+            return (
+              <g class="node" style={`--tone:${tone(n.tone)}; --i:${i}`}>
+                <rect x={c.x - BW / 2} y={c.y - BH / 2} width={BW} height={BH} rx="9" />
+                <text class="lbl" x={c.x} y={n.sub ? c.y - 3 : c.y + 4.5}>
+                  {n.label}
+                </text>
+                {n.sub && (
+                  <text class="sub" x={c.x} y={c.y + 15}>
+                    {n.sub}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <figcaption class="c-muted">
+        {def.title} — high-level view drawn from the project summary.
+      </figcaption>
+    </figure>
+  )
+}
+
+<style>
+  .diagram {
+    margin: 0;
+  }
+  .diagram-scroll {
+    overflow-x: auto;
+    padding: 6px 0;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background:
+      radial-gradient(color-mix(in srgb, var(--fg) 8%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px,
+      var(--wall);
+  }
+  svg {
+    display: block;
+    width: 100%;
+    min-width: 560px;
+    height: auto;
+    font-family: var(--mono);
+  }
+  .edge line {
+    stroke: var(--muted);
+    stroke-width: 1.5;
+  }
+  .edge rect {
+    fill: var(--bg);
+    stroke: var(--border);
+  }
+  .edge text {
+    fill: var(--muted);
+    font-size: 11px;
+    text-anchor: middle;
+  }
+  .node rect {
+    fill: color-mix(in srgb, var(--tone) 10%, var(--bg));
+    stroke: var(--tone);
+    stroke-width: 1.5;
+  }
+  .node text {
+    text-anchor: middle;
+  }
+  .node .lbl {
+    fill: var(--fg);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .node .sub {
+    fill: var(--muted);
+    font-size: 11px;
+  }
+  .node {
+    animation: node-in 380ms var(--ease) both;
+    animation-delay: calc(80ms + var(--i) * 45ms);
+  }
+  @keyframes node-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+  figcaption {
+    margin-top: 8px;
+    font-size: 0.78rem;
+  }
+</style>

@@ -1,0 +1,220 @@
+---
+/* Telescope-style fuzzy finder. Results + preview are filled in by scripts/finder.ts. */
+---
+
+<dialog class="finder" data-finder aria-label="Find anything">
+  <div class="finder-win">
+    <div class="finder-main">
+      <div class="finder-prompt">
+        <span class="finder-tag">Find</span>
+        <span class="c-accent" aria-hidden="true">❯</span>
+        <input
+          data-finder-input
+          type="text"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="finder-list"
+          aria-autocomplete="list"
+          aria-label="Search projects, sections, commands and themes"
+          placeholder="projects, sections, commands, themes…"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <span class="finder-count c-muted" data-finder-count></span>
+      </div>
+      <ul id="finder-list" class="finder-list" role="listbox" data-finder-list aria-label="Results"></ul>
+      <p class="finder-foot c-muted">
+        <span><span class="kbd">↑</span><span class="kbd">↓</span> move</span>
+        <span><span class="kbd">↵</span> open</span>
+        <span><span class="kbd">esc</span> close</span>
+      </p>
+    </div>
+    <aside class="finder-preview" data-finder-preview aria-label="Preview"></aside>
+  </div>
+</dialog>
+
+<style>
+  .finder {
+    width: min(980px, calc(100vw - 32px));
+    max-width: none;
+    height: min(560px, calc(100dvh - 120px));
+    max-height: none;
+    padding: 0;
+    margin: 10vh auto auto;
+    color: var(--fg);
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+  .finder::backdrop {
+    background: color-mix(in srgb, var(--wall) 55%, transparent);
+    backdrop-filter: blur(3px);
+  }
+  .finder[open] {
+    animation: pop 180ms var(--ease);
+  }
+  .finder[open]::backdrop {
+    animation: fade 180ms var(--ease);
+  }
+  .finder-win {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: var(--gap);
+    height: 100%;
+  }
+  .finder-main,
+  .finder-preview {
+    min-height: 0;
+    background: var(--bg);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55);
+  }
+  .finder-main {
+    display: flex;
+    flex-direction: column;
+    border-color: var(--accent);
+  }
+  .finder-prompt {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .finder-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0 0.45rem;
+    color: var(--on-accent);
+    background: var(--purple);
+    border-radius: 4px;
+  }
+  .finder-prompt input {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    color: var(--fg);
+    caret-color: var(--accent);
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+  .finder-count {
+    font-size: 0.75rem;
+  }
+  .finder-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    list-style: none;
+    scrollbar-width: thin;
+  }
+  .finder-list :global(li) {
+    display: grid;
+    grid-template-columns: 2.2ch minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.88rem;
+  }
+  .finder-list :global(li[aria-selected='true']) {
+    background: var(--bg-soft);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  .finder-list :global(.ico) {
+    color: var(--muted);
+    text-align: center;
+  }
+  .finder-list :global(.ttl) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .finder-list :global(.kind) {
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .finder-list :global(mark) {
+    color: var(--accent);
+    background: none;
+    font-weight: 700;
+  }
+  .finder-list :global(.empty) {
+    display: block;
+    color: var(--muted);
+    cursor: default;
+  }
+  .finder-foot {
+    display: flex;
+    gap: 1rem;
+    padding: 8px 14px;
+    font-size: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .finder-foot > span {
+    display: inline-flex;
+    gap: 0.3rem;
+    align-items: center;
+  }
+  .finder-preview {
+    padding: 18px 20px;
+    overflow-y: auto;
+    font-size: 0.88rem;
+  }
+  .finder-preview :global(h3) {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--accent);
+  }
+  .finder-preview :global(p + p),
+  .finder-preview :global(p + .tags),
+  .finder-preview :global(.tags + p) {
+    margin-top: 0.7rem;
+  }
+  .finder-preview :global(.prose) {
+    font-size: 0.92rem;
+  }
+  .finder-preview :global(.theme-demo) {
+    padding: 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--wall);
+  }
+  .finder-preview :global(.theme-demo .swatches) {
+    display: flex;
+    margin-top: 10px;
+  }
+  .finder-preview :global(.theme-demo .swatches span) {
+    flex: 1;
+    height: 18px;
+  }
+
+  @media (max-width: 760px) {
+    .finder {
+      margin-top: 16px;
+    }
+    .finder-win {
+      grid-template-columns: 1fr;
+    }
+    .finder-preview {
+      display: none;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

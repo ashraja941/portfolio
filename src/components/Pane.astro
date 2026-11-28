@@ -1,0 +1,21 @@
+---
+interface Props {
+  title: string;
+  area?: string;
+  hint?: string;
+  class?: string;
+  id?: string;
+}
+const { title, area, hint, class: cls, id } = Astro.props;
+---
+
+<article class:list={['pane', cls]} data-pane data-title={title} data-area={area} id={id} aria-label={title}>
+  <header class="pane-bar">
+    <span class="pane-title">{title}</span>
+    {hint && <span class="pane-hint">{hint}</span>}
+    <slot name="bar" />
+  </header>
+  <div class="pane-body" tabindex="-1">
+    <slot />
+  </div>
+</article>
