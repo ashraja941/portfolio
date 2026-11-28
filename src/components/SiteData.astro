@@ -1,0 +1,44 @@
+---
+// Serialises the content the client-side shell / finder need into the page.
+import { getProjects, profile, projectUrl, summaryOf, url, resumeUrl, WORKSPACES, fmtMonth } from '../lib/site';
+import { THEMES } from '../lib/themes';
+
+const projects = await getProjects();
+const data = {
+  base: url(''),
+  name: profile.full_name,
+  tagline: profile.tagline,
+  location: profile.location,
+  bio: profile.bio,
+  skills: profile.skills,
+  contact: {
+    email: profile.contact.email,
+    github: profile.contact.github_url,
+    linkedin: profile.contact.linkedin_url,
+    resume: resumeUrl,
+  },
+  jobs: profile.jobs.map((j) => ({
+    title: j.title,
+    company: j.company,
+    dates: `${fmtMonth(j.start_date)} – ${fmtMonth(j.end_date)}`,
+  })),
+  schools: profile.schools.map((s) => ({ degree: s.degree, field: s.field, institution: s.institution, year: s.grad_year })),
+  workspaces: WORKSPACES,
+  themes: THEMES,
+  projects: projects.map((p) => ({
+    slug: p.id,
+    name: p.data.name,
+    year: p.data.year,
+    stack: p.data.stack,
+    aliases: p.data.aliases,
+    summary: summaryOf(p),
+    url: projectUrl(p),
+    repo: p.data.repo_url,
+    live: p.data.live_url,
+  })),
+};
+// Escape "<" so content can never close the script element early.
+const json = JSON.stringify(data).replace(/</g, '\u003c');
+---
+
+<script type="application/json" id="site-data" set:html={json} />

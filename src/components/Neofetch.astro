@@ -1,0 +1,169 @@
+---
+import Logo from './Logo.astro';
+import { profile, getProjects, resumeUrl } from '../lib/site';
+
+const projects = await getProjects();
+const school = profile.schools[0];
+const since = Math.min(...profile.jobs.map((j) => Number(j.start_date.slice(0, 4))));
+const user = profile.full_name.split(' ')[0]!.toLowerCase();
+
+const rows: Array<{ k: string; v: string; href?: string; attr?: string }> = [
+  { k: 'Name', v: profile.full_name },
+  { k: 'Role', v: profile.tagline },
+  { k: 'Location', v: profile.location },
+  { k: 'Education', v: `${school.degree} ${school.field} @ ${school.institution} · GPA ${school.gpa}` },
+  { k: 'Focus', v: profile.skills.core.join(' · ') },
+  { k: 'Stack', v: profile.skills.frameworks.slice(0, 4).join(', ') },
+  { k: 'Packages', v: `${projects.length} projects (~/projects)`, href: '#projects' },
+  { k: 'Uptime', v: `shipping since ${since}` },
+  { k: 'Theme', v: 'Gruvbox Dark', attr: 'theme-name' },
+];
+const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'fg'];
+---
+
+<div class="neofetch">
+  <div class="nf-top">
+    <div class="nf-logo" aria-hidden="true"><Logo /></div>
+    <div class="nf-info">
+      <h1 class="nf-title" data-line style="--l:0">
+        <span class="c-accent">{user}</span><span class="c-muted">@</span><span class="c-accent2">portfolio</span>
+      </h1>
+      <div class="nf-rule" data-line style="--l:1"></div>
+      <dl class="nf-rows">
+        {
+          rows.map((r, i) => (
+            <div class="nf-row" data-line style={`--l:${i + 2}`}>
+              <dt>{r.k}</dt>
+              <dd>
+                {r.href ? (
+                  <a href={r.href}>{r.v}</a>
+                ) : r.attr ? (
+                  <span data-theme-name>{r.v}</span>
+                ) : (
+                  r.v
+                )}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+      <div class="nf-swatches" data-line style={`--l:${rows.length + 2}`} aria-hidden="true">
+        {swatches.map((s) => <span style={`background: var(--${s})`} />)}
+      </div>
+    </div>
+  </div>
+
+  <div class="nf-actions" data-line style={`--l:${rows.length + 3}`}>
+    <a class="btn btn-primary" href="#projects" data-primary>View projects <span class="kbd">4</span></a>
+    <a class="btn" href={resumeUrl} target="_blank" rel="noopener">resume.pdf <span class="kbd">SPC r</span></a>
+    <a class="btn" href="#contact">Contact <span class="kbd">6</span></a>
+  </div>
+  <p class="nf-hint c-muted" data-line style={`--l:${rows.length + 4}`}>
+    Keyboard-first: <span class="kbd" data-mod>Ctrl</span><span class="kbd">K</span> search ·
+    <span class="kbd">?</span> shortcuts · <span class="kbd">:</span> shell ·
+    <span class="kbd">1</span>–<span class="kbd">6</span> workspaces
+  </p>
+</div>
+
+<style>
+  .neofetch {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-height: 100%;
+    justify-content: center;
+  }
+  .nf-top {
+    display: grid;
+    grid-template-columns: minmax(120px, 0.62fr) minmax(0, 1fr);
+    gap: clamp(18px, 3vw, 36px);
+    align-items: center;
+  }
+  .nf-logo {
+    max-width: 300px;
+    filter: drop-shadow(0 8px 24px color-mix(in srgb, var(--accent) 28%, transparent));
+  }
+  .nf-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+  .nf-rule {
+    width: 100%;
+    max-width: 22ch;
+    border-top: 1px dashed var(--border);
+    margin: 6px 0 8px;
+  }
+  .nf-rows {
+    display: grid;
+    gap: 3px;
+    font-size: 0.9rem;
+  }
+  .nf-row {
+    display: grid;
+    grid-template-columns: 10ch minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .nf-row dt {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .nf-row dt::after {
+    content: ':';
+    color: var(--muted);
+  }
+  .nf-row dd {
+    min-width: 0;
+  }
+  .nf-swatches {
+    display: flex;
+    gap: 0;
+    margin-top: 12px;
+  }
+  .nf-swatches span {
+    width: 26px;
+    height: 16px;
+  }
+  .nf-swatches span:first-child {
+    border-radius: 4px 0 0 4px;
+  }
+  .nf-swatches span:last-child {
+    border-radius: 0 4px 4px 0;
+  }
+  .nf-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .nf-hint {
+    font-size: 0.8rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  @media (max-width: 640px) {
+    .nf-top {
+      grid-template-columns: 1fr;
+    }
+    .nf-logo {
+      max-width: 220px;
+    }
+    .nf-row {
+      grid-template-columns: 1fr;
+      gap: 0;
+    }
+  }
+
+  :global(html.boot) [data-line] {
+    animation: nf-line 360ms var(--ease) both;
+    animation-delay: calc(220ms + var(--l) * 45ms);
+  }
+  @keyframes nf-line {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+</style>

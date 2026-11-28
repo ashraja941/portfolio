@@ -1,0 +1,72 @@
+---
+import Base from '../layouts/Base.astro';
+import StatusBar from '../components/StatusBar.astro';
+import { url, resumeUrl } from '../lib/site';
+const links = [
+  { href: url(''), label: 'cd ~', desc: 'home' },
+  { href: url('#projects'), label: 'ls ~/projects', desc: 'all projects' },
+  { href: url('#contact'), label: 'ping me', desc: 'contact' },
+  { href: resumeUrl, label: 'open resume.pdf', desc: 'résumé' },
+];
+---
+
+<Base title="404 — command not found" description="This page does not exist." page="notfound">
+  <main id="main" class="nf">
+    <article class="pane is-focused" data-pane data-title="zsh">
+      <header class="pane-bar"><span class="pane-title">zsh</span><span class="pane-hint">404</span></header>
+      <div class="pane-body">
+        <p><span class="c-purple">~</span> <span class="c-accent">❯</span> cd <span data-path>this-page</span></p>
+        <p class="c-red">zsh: no such file or directory: <span data-path>this-page</span></p>
+        <h1>404 — that page doesn't exist.</h1>
+        <p class="c-muted">It may have moved when this site was rebuilt. Try one of these:</p>
+        <ul role="list" class="nf-links">
+          {
+            links.map((l) => (
+              <li>
+                <a href={l.href}>{l.label}</a> <span class="c-muted"># {l.desc}</span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="c-muted">
+          …or press <span class="kbd" data-mod>Ctrl</span><span class="kbd">K</span> to search everything.
+        </p>
+      </div>
+    </article>
+  </main>
+  <StatusBar variant="buffer" path="404" />
+</Base>
+
+<script is:inline>
+  document.addEventListener('astro:page-load', () => {
+    document.querySelectorAll('[data-path]').forEach((el) => (el.textContent = location.pathname));
+  });
+</script>
+
+<style>
+  .nf {
+    display: grid;
+    place-items: center;
+    min-height: calc(100dvh - var(--bar-h));
+    padding: 16px;
+  }
+  .nf .pane {
+    width: min(680px, 100%);
+  }
+  .nf .pane-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.92rem;
+  }
+  h1 {
+    margin-top: 14px;
+    font-size: 1.4rem;
+  }
+  .nf-links {
+    margin: 4px 0 8px;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+  }
+</style>

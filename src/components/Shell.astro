@@ -1,0 +1,122 @@
+---
+import { firstName } from '../lib/site';
+const user = firstName.toLowerCase();
+const suggestions = ['help', 'ls projects', 'open snooze', 'theme', 'sudo hire-me'];
+---
+
+<div class="shell" data-shell>
+  <div class="shell-out" data-shell-out role="log" aria-live="polite" aria-label="Terminal output">
+    <p class="c-muted" data-last-login>Last login: today on ttys001</p>
+    <p>Welcome! This is a <span class="c-accent">working shell</span>. Try one of these:</p>
+    <p class="shell-sugg">
+      {suggestions.map((s) => <button type="button" class="shell-cmd" data-run={s}>{s}</button>)}
+    </p>
+  </div>
+  <form class="shell-form" data-shell-form autocomplete="off">
+    <label class="shell-prompt" for="shell-input">
+      <span class="c-green">{user}</span><span class="c-muted">@</span><span class="c-blue">portfolio</span>
+      <span class="c-purple" data-shell-cwd>~</span>
+      <span class="c-accent" aria-hidden="true">❯</span>
+      <span class="sr-only">command</span>
+    </label>
+    <input
+      id="shell-input"
+      class="shell-input"
+      data-shell-input
+      name="cmd"
+      type="text"
+      spellcheck="false"
+      autocapitalize="off"
+      autocomplete="off"
+      enterkeyhint="go"
+      placeholder="type 'help'  ·  press : to focus"
+    />
+  </form>
+</div>
+
+<style>
+  .shell {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 100%;
+    font-size: 0.88rem;
+    cursor: text;
+  }
+  .shell-out {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .shell-out :global(p),
+  .shell-out :global(pre) {
+    margin: 0;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font: inherit;
+  }
+  .shell-out :global(.cmd-echo) {
+    margin-top: 8px;
+  }
+  .shell-sugg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .shell-out :global(.shell-cmd) {
+    padding: 0.05rem 0.45rem;
+    font: inherit;
+    font-size: 0.82rem;
+    color: var(--accent-2);
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .shell-out :global(.shell-cmd:hover) {
+    border-color: var(--accent);
+  }
+  .shell-out :global(.grid) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(22ch, 1fr));
+    gap: 0 1rem;
+  }
+  .shell-out :global(.row) {
+    display: grid;
+    grid-template-columns: 16ch minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .shell-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 6px;
+  }
+  .shell-prompt {
+    display: inline-flex;
+    gap: 0;
+    white-space: nowrap;
+  }
+  .shell-prompt > span + span:not(.sr-only) {
+    margin-left: 0;
+  }
+  [data-shell-cwd] {
+    margin: 0 0.5ch;
+  }
+  .shell-input {
+    flex: 1;
+    min-width: 12ch;
+    padding: 0;
+    font: inherit;
+    color: var(--fg);
+    caret-color: var(--accent);
+    background: transparent;
+    border: 0;
+    outline: none;
+  }
+  .shell-input::placeholder {
+    color: var(--muted);
+    opacity: 0.75;
+  }
+</style>
