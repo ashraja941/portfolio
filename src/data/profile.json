@@ -1,6 +1,38 @@
 {
   "full_name": "Ashwin Raja Shanmuga Raja",
   "tagline": "Data Scientist | ML/DL Enthusiast | AI Software Engineer",
+  "highlights": [
+    {
+      "value": "15%",
+      "label": "higher accuracy predicting Sudden Hypoxemia",
+      "source": "work"
+    },
+    {
+      "value": "500,000+",
+      "label": "real-world patient records in data pipelines",
+      "source": "work"
+    },
+    {
+      "value": "4.0",
+      "label": "GPA, M.S. Computer Science, Texas A&M",
+      "source": "education"
+    },
+    {
+      "value": "23%",
+      "label": "accuracy gain from transformers (outfit recommender)",
+      "source": "project:outfit-recommender"
+    },
+    {
+      "value": "2×",
+      "label": "goal efficiency vs A2C with a PPO agent",
+      "source": "project:rl-car-simulation"
+    },
+    {
+      "value": "IEEE",
+      "label": "published on IEEE Xplore (GA scheduling)",
+      "source": "project:healthcare-scheduling"
+    }
+  ],
   "bio": [
     "I am Ashwin Raja, a machine learning enthusiast and a recent graduate with a Master's in Computer Science from Texas A&M University. My expertise lies in developing and optimizing machine learning models, deep learning architectures, and data-driven solutions.",
     "With over 1.5 years of experience in Data Science and Machine Learning, I am passionate about transforming complex data into actionable insights. Throughout my academic journey, I have maintained a 4.0 GPA while working on diverse projects involving predictive modeling and natural language processing.",

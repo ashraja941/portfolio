@@ -16,6 +16,9 @@ export type ActionId =
   | 'shell'
   | 'help';
 
+/** Leader key (Space stays a normal page-scroll key). */
+export const LEADER_KEY = ',';
+
 export const LEADER: Array<{ key: string; label: string; action: ActionId }> = [
   { key: 'p', label: 'projects', action: 'ws:projects' },
   { key: 'r', label: 'open résumé', action: 'resume' },
@@ -37,21 +40,21 @@ export const HELP: Array<{ group: string; keys: Array<[string[], string]> }> = [
     keys: [
       [['Ctrl', 'K'], 'fuzzy finder (also /)'],
       [['?'], 'this cheatsheet'],
-      [['SPC'], 'leader menu (which-key)'],
+      [[','], 'leader menu (which-key)'],
       [['t'], 'cycle colorscheme'],
-      [['Esc'], 'close / back to NORMAL'],
+      [['Esc'], 'close / back to NORMAL (also Ctrl C)'],
     ],
   },
   {
-    group: 'Desktop',
+    group: 'Home page',
     keys: [
-      [['1', '–', '6'], 'switch workspace'],
-      [['H', 'L'], 'previous / next workspace'],
+      [['1', '–', '6'], 'jump to section'],
+      [['H', 'L'], 'previous / next section'],
       [['h', 'j', 'k', 'l'], 'focus pane left / down / up / right'],
-      [['↑', '↓'], 'scroll focused pane'],
+      [['Space', '↑', '↓'], 'scroll the page'],
       [['d', 'u'], 'half-page down / up'],
-      [['g', 'g'], 'top of pane'],
-      [['G'], 'bottom of pane'],
+      [['g', 'g'], 'top'],
+      [['G'], 'bottom'],
       [['Enter'], 'open focused item'],
       [[':'], 'focus the shell (also i)'],
     ],
@@ -61,7 +64,7 @@ export const HELP: Array<{ group: string; keys: Array<[string[], string]> }> = [
     keys: [
       [['j', 'k'], 'scroll'],
       [['[', ']'], 'previous / next project'],
-      [['q'], 'back to projects (also Esc)'],
+      [['q'], 'close, back to projects (also Esc, Ctrl C)'],
     ],
   },
   {

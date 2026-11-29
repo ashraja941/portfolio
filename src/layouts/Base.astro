@@ -7,6 +7,7 @@ import Finder from '../components/Finder.astro';
 import WhichKey from '../components/WhichKey.astro';
 import KeymapHelp from '../components/KeymapHelp.astro';
 import SiteData from '../components/SiteData.astro';
+import TopBar from '../components/TopBar.astro';
 import { profile, url } from '../lib/site';
 import { THEMES, DEFAULT_DARK, DEFAULT_LIGHT } from '../lib/themes';
 
@@ -81,6 +82,16 @@ const jsonLd = {
         } catch {}
         if (!window.__portfolioBoot) {
           window.__portfolioBoot = true;
+          // Carry layout/theme classes onto the incoming page *before* the swap, so the router
+          // scrolls to #hash in the final layout (otherwise the card-close transition aims at
+          // the wrong spot and snaps at the end).
+          document.addEventListener('astro:before-swap', (e) => {
+            const cur = document.documentElement;
+            const next = e.newDocument.documentElement;
+            next.dataset.theme = cur.dataset.theme;
+            next.classList.add('js');
+            next.classList.toggle('wm', cur.classList.contains('wm'));
+          });
           document.addEventListener('astro:after-swap', apply);
         }
       })();
@@ -106,6 +117,7 @@ const jsonLd = {
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
+    <TopBar />
     <slot />
     <Finder />
     <WhichKey />

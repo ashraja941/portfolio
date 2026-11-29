@@ -7,16 +7,16 @@ const school = profile.schools[0];
 const since = Math.min(...profile.jobs.map((j) => Number(j.start_date.slice(0, 4))));
 const user = profile.full_name.split(' ')[0]!.toLowerCase();
 
-const rows: Array<{ k: string; v: string; href?: string; attr?: string }> = [
+const rows: Array<{ k: string; v: string; href?: string; attr?: string; optional?: boolean }> = [
   { k: 'Name', v: profile.full_name },
   { k: 'Role', v: profile.tagline },
   { k: 'Location', v: profile.location },
   { k: 'Education', v: `${school.degree} ${school.field} @ ${school.institution} · GPA ${school.gpa}` },
   { k: 'Focus', v: profile.skills.core.join(' · ') },
   { k: 'Stack', v: profile.skills.frameworks.slice(0, 4).join(', ') },
-  { k: 'Packages', v: `${projects.length} projects (~/projects)`, href: '#projects' },
-  { k: 'Uptime', v: `shipping since ${since}` },
-  { k: 'Theme', v: 'Gruvbox Dark', attr: 'theme-name' },
+  { k: 'Packages', v: `${projects.length} projects (~/projects)`, href: '#projects', optional: true },
+  { k: 'Uptime', v: `shipping since ${since}`, optional: true },
+  { k: 'Theme', v: 'Gruvbox Dark', attr: 'theme-name', optional: true },
 ];
 const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'fg'];
 ---
@@ -32,7 +32,7 @@ const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 
       <dl class="nf-rows">
         {
           rows.map((r, i) => (
-            <div class="nf-row" data-line style={`--l:${i + 2}`}>
+            <div class:list={["nf-row", { optional: r.optional }]} data-line style={`--l:${i + 2}`}>
               <dt>{r.k}</dt>
               <dd>
                 {r.href ? (
@@ -54,14 +54,14 @@ const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 
   </div>
 
   <div class="nf-actions" data-line style={`--l:${rows.length + 3}`}>
-    <a class="btn btn-primary" href="#projects" data-primary>View projects <span class="kbd">4</span></a>
-    <a class="btn" href={resumeUrl} target="_blank" rel="noopener">resume.pdf <span class="kbd">SPC r</span></a>
+    <a class="btn btn-primary" href="#projects" data-primary>View projects <span class="kbd">3</span></a>
+    <a class="btn" href={resumeUrl} target="_blank" rel="noopener">Résumé <span class="kbd">, r</span></a>
     <a class="btn" href="#contact">Contact <span class="kbd">6</span></a>
   </div>
-  <p class="nf-hint c-muted" data-line style={`--l:${rows.length + 4}`}>
+  <p class="nf-hint c-muted kb-only" data-line style={`--l:${rows.length + 4}`}>
     Keyboard-first: <span class="kbd" data-mod>Ctrl</span><span class="kbd">K</span> search ·
     <span class="kbd">?</span> shortcuts · <span class="kbd">:</span> shell ·
-    <span class="kbd">1</span>–<span class="kbd">6</span> workspaces
+    <span class="kbd">1</span>–<span class="kbd">6</span> sections
   </p>
 </div>
 
@@ -148,11 +148,16 @@ const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 
       grid-template-columns: 1fr;
     }
     .nf-logo {
-      max-width: 220px;
+      max-width: 110px;
+    }
+    .nf-row.optional,
+    .nf-swatches {
+      display: none;
     }
     .nf-row {
-      grid-template-columns: 1fr;
-      gap: 0;
+      grid-template-columns: 9ch minmax(0, 1fr);
+      gap: 0.4rem;
+      font-size: 0.85rem;
     }
   }
 

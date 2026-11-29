@@ -84,7 +84,7 @@ const run = (cmd: string, label = cmd) => `<button type="button" class="shell-cm
 const link = (href: string, label: string, ext = false) =>
   `<a href="${esc(href)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${esc(label)}</a>`;
 
-const DIRS = ['about', 'work', 'projects', 'education', 'contact'];
+const DIRS = ['work', 'projects', 'about', 'education', 'contact'];
 const FILES = ['about.md', 'skills.txt', 'contact.txt', 'resume.pdf'];
 
 /* ---------- commands ---------- */

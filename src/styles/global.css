@@ -3,11 +3,22 @@
 :root {
   --mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --bar-h: 34px;
+  --bar-h: 36px;
+  --top-h: 0px;
   --gap: 10px;
   --radius: 10px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Hyprland's default animation curve (slight overshoot). */
+  --hypr: cubic-bezier(0.05, 0.9, 0.1, 1.05);
   --dur: 220ms;
+}
+
+/* Phones / small windows: bottom tab bar + top app bar. */
+@media (max-width: 899px) {
+  :root {
+    --bar-h: calc(58px + env(safe-area-inset-bottom, 0px));
+    --top-h: 52px;
+  }
 }
 
 *,
@@ -19,6 +30,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--top-h) + var(--gap));
+  scroll-padding-bottom: var(--bar-h);
 }
 
 body {
@@ -38,6 +51,7 @@ body {
   background-attachment: fixed;
   font-variant-ligatures: contextual;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
@@ -64,6 +78,7 @@ a:hover {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
 ol,
@@ -82,6 +97,12 @@ ol[role='list'] {
 button {
   font: inherit;
   color: inherit;
+}
+button,
+[role='button'],
+summary,
+label[for] {
+  cursor: pointer;
 }
 
 .sr-only {
@@ -110,6 +131,14 @@ button {
 }
 .skip-link:focus {
   transform: none;
+}
+
+/* Keyboard hints only make sense with a keyboard + fine pointer (laptops/desktops). */
+@media not all and (hover: hover) and (pointer: fine) {
+  .kb-only,
+  .btn .kbd {
+    display: none !important;
+  }
 }
 
 /* ---------- Small primitives ---------- */
@@ -150,11 +179,20 @@ button {
   list-style: none;
 }
 
+.metric {
+  color: var(--accent);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 4px;
+  padding: 0 0.15em;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.85rem;
+  min-height: 40px;
+  padding: 0.5rem 0.9rem;
   font: 500 0.88rem/1.2 var(--mono);
   color: var(--fg);
   background: var(--bg-soft);
@@ -171,6 +209,9 @@ button {
   text-decoration: none;
   border-color: var(--accent);
   transform: translateY(-1px);
+}
+.btn:active {
+  transform: translateY(0);
 }
 .btn-primary {
   color: var(--on-accent);
@@ -214,7 +255,6 @@ button {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
   background: var(--bg);
   border: 1.5px solid var(--border);
   border-radius: var(--radius);
@@ -237,7 +277,7 @@ button {
   align-items: center;
   gap: 0.6rem;
   flex: none;
-  height: 30px;
+  min-height: 30px;
   padding: 0 12px;
   font-size: 0.78rem;
   color: var(--muted);
@@ -257,7 +297,7 @@ button {
 }
 .pane-hint {
   margin-left: auto;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 .pane-body {
@@ -267,13 +307,13 @@ button {
   outline: none;
 }
 
-/* ---------- Desktop (flowing layout: mobile, no-JS, small windows) ---------- */
+/* ---------- Desktop: workspaces are stacked "screens" that scroll like a page ---------- */
 
 .desktop {
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
-  padding: 16px 16px calc(var(--bar-h) + 40px);
+  padding: calc(var(--top-h) + 16px) 16px calc(var(--bar-h) + 40px);
   display: flex;
   flex-direction: column;
   gap: 44px;
@@ -282,7 +322,7 @@ button {
 .workspace {
   display: grid;
   gap: var(--gap);
-  scroll-margin-top: 16px;
+  align-content: start;
 }
 
 .ws-heading {
@@ -302,65 +342,33 @@ button {
   font-size: 0.8rem;
 }
 
+/* Small screens: content order puts hiring info first, the shell last. */
+.workspace[data-ws='home'] > [data-area='neo'] { order: 1; }
+.workspace[data-ws='home'] > [data-area='hl'] { order: 2; }
+.workspace[data-ws='home'] > [data-area='shell'] { order: 3; }
+
 @media (min-width: 720px) {
-  html:not(.wm) .workspace[data-ws='home'] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  html:not(.wm) .workspace[data-ws='home'] > .ws-heading,
-  html:not(.wm) .workspace[data-ws='home'] > [data-area='neo'] {
-    grid-column: 1 / -1;
-  }
   html:not(.wm) .workspace[data-ws='about'],
   html:not(.wm) .workspace[data-ws='education'],
   html:not(.wm) .workspace[data-ws='contact'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  .workspace[data-ws='about'] > .ws-heading,
-  .workspace[data-ws='education'] > .ws-heading,
-  .workspace[data-ws='contact'] > .ws-heading {
+  html:not(.wm) .workspace[data-ws='about'] > .ws-heading,
+  html:not(.wm) .workspace[data-ws='education'] > .ws-heading,
+  html:not(.wm) .workspace[data-ws='contact'] > .ws-heading {
     grid-column: 1 / -1;
   }
 }
 
-/* ---------- Desktop (tiling window-manager mode, set by JS on large screens) ---------- */
-
-html.wm,
-html.wm body {
-  height: 100%;
-  overflow: hidden;
-}
-
+/* Large screens (html.wm): each workspace fills one viewport and grows if its content is longer. */
 html.wm .desktop {
-  position: fixed;
-  inset: 0 0 var(--bar-h) 0;
   max-width: none;
-  padding: 0;
-  display: block;
+  padding: var(--gap) var(--gap) calc(var(--bar-h) + var(--gap));
+  gap: var(--gap);
 }
-
 html.wm .workspace {
-  position: absolute;
-  inset: var(--gap);
-  grid-template-rows: minmax(0, 1fr);
-  opacity: 0;
-  visibility: hidden;
-  transform: translateX(28px) scale(0.985);
-  transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease),
-    visibility 0s linear var(--dur);
-}
-html.wm .workspace.is-before {
-  transform: translateX(-28px) scale(0.985);
-}
-html.wm .workspace.is-active {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease),
-    visibility 0s;
+  min-height: calc(100dvh - var(--bar-h) - var(--gap) * 2);
+  align-content: stretch;
 }
 html.wm .ws-heading {
   position: absolute;
@@ -369,23 +377,13 @@ html.wm .ws-heading {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
-html.wm .pane-body {
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
-}
-
 html.wm .workspace[data-ws='home'] {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-areas: 'neo shell' 'neo feat';
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'neo hl' 'neo shell';
 }
 html.wm .workspace[data-ws='about'] {
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-}
-html.wm .workspace[data-ws='work'] {
-  grid-template-columns: minmax(0, 1fr);
 }
 html.wm .workspace[data-ws='education'] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -394,43 +392,21 @@ html.wm .workspace[data-ws='contact'] {
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
 }
 html.wm [data-area='neo'] { grid-area: neo; }
+html.wm [data-area='hl'] { grid-area: hl; }
 html.wm [data-area='shell'] { grid-area: shell; }
-html.wm [data-area='feat'] { grid-area: feat; }
 
-/* ---------- Motion preferences ---------- */
+/* ---------- Toast ---------- */
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-html.wm .desktop.no-anim .workspace {
-  transition: none !important;
-}
-
-/* Theme switch crossfade (View Transitions API) */
-html.theme-anim::view-transition-old(root),
-html.theme-anim::view-transition-new(root) {
-  animation-duration: 260ms;
-}
-
-/* Toast */
 .toast {
   position: fixed;
   left: 50%;
   bottom: calc(var(--bar-h) + 14px);
   z-index: 70;
-  padding: 0.45rem 0.9rem;
-  font-size: 0.82rem;
+  padding: 0.5rem 0.95rem;
+  font-size: 0.85rem;
   color: var(--on-accent);
   background: var(--green);
-  border-radius: 7px;
+  border-radius: 8px;
   box-shadow: 0 12px 30px -12px rgb(0 0 0 / 0.5);
   opacity: 0;
   pointer-events: none;
@@ -443,3 +419,67 @@ html.theme-anim::view-transition-new(root) {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* Opening a project: the clicked card grows into the case-study pane (and shrinks back on
+   return). Both carry the same view-transition-name; everything else crossfades quickly. */
+::view-transition-group(*.card) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: clip;
+  border-radius: var(--radius);
+}
+/* Contents keep their real size (pinned top-left) and the growing frame reveals them,
+   like a window opening, instead of the snapshot being stretched. */
+::view-transition-old(*.card),
+::view-transition-new(*.card) {
+  inset-inline-start: 0;
+  width: auto;
+  height: auto;
+  object-fit: none;
+  object-position: top left;
+}
+::view-transition-old(*.card) {
+  animation: vt-out 140ms ease-out both;
+}
+::view-transition-new(*.card) {
+  animation: vt-in 220ms ease-out 60ms both;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+/* Theme switch crossfade (View Transitions API) */
+html.theme-anim::view-transition-old(root),
+html.theme-anim::view-transition-new(root) {
+  animation-duration: 260ms;
+}
+
+/* ---------- Motion preferences ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

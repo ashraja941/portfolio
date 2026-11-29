@@ -13,10 +13,9 @@ let cwd = '~';
 export function focusShell(): boolean {
   const input = document.querySelector<HTMLInputElement>('[data-shell-input]');
   if (!input) return false;
-  const ws = input.closest<HTMLElement>('section[data-ws]');
-  if (ws && !ws.classList.contains('is-active') && document.documentElement.classList.contains('wm')) return false;
   input.focus({ preventScroll: true });
-  if (!document.documentElement.classList.contains('wm')) input.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  const r = input.getBoundingClientRect();
+  if (r.top < 60 || r.bottom > window.innerHeight - 60) input.scrollIntoView({ block: 'center', behavior: 'smooth' });
   return true;
 }
 
@@ -27,7 +26,7 @@ export function initShell(signal: AbortSignal) {
   const form = root.querySelector<HTMLFormElement>('[data-shell-form]')!;
   const input = root.querySelector<HTMLInputElement>('[data-shell-input]')!;
   const cwdEl = root.querySelector<HTMLElement>('[data-shell-cwd]');
-  const scroller = root.closest<HTMLElement>('.pane-body');
+  const scroller = out;
   let hIndex = history.length;
   let draft = '';
 
@@ -37,6 +36,7 @@ export function initShell(signal: AbortSignal) {
     login.textContent = `Last login: ${d.toDateString()} ${d.toTimeString().slice(0, 5)} on ttys001`;
   }
   if (cwdEl) cwdEl.textContent = cwd;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) input.placeholder = "type 'help' and tap go";
 
   const scrollDown = () => {
     if (scroller) scroller.scrollTop = scroller.scrollHeight;

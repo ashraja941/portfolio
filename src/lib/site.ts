@@ -4,6 +4,7 @@ import profile from '../data/profile.json';
 export { profile };
 export type Profile = typeof profile;
 export type Project = CollectionEntry<'projects'>;
+export { splitMetrics } from './text';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -46,14 +47,25 @@ export function fmtMonth(ym: string): string {
   return `${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
+/** Ordered by hiring value: who → experience → projects → about → education → contact. */
 export const WORKSPACES = [
   { id: 'home', num: 1, label: '~', title: 'home' },
-  { id: 'about', num: 2, label: 'about', title: 'about' },
-  { id: 'work', num: 3, label: 'work', title: 'work' },
-  { id: 'projects', num: 4, label: 'projects', title: 'projects' },
+  { id: 'work', num: 2, label: 'work', title: 'work' },
+  { id: 'projects', num: 3, label: 'projects', title: 'projects' },
+  { id: 'about', num: 4, label: 'about', title: 'about' },
   { id: 'education', num: 5, label: 'edu', title: 'education' },
   { id: 'contact', num: 6, label: 'contact', title: 'contact' },
 ] as const;
 
 export const firstName = profile.full_name.split(' ')[0];
 export const resumeUrl = url(profile.contact.resume_pdf_url);
+
+/** Resolve a highlight's source ("work", "education", "project:<slug>") to a link. */
+export function sourceUrl(source: string): string {
+  return source.startsWith('project:') ? url(`projects/${source.slice(8)}/`) : `#${source}`;
+}
+
+/** Format a GPA for display: 4 → "4.0", 9.68 → "9.68". */
+export function fmtGpa(gpa: number): string {
+  return Number.isInteger(gpa) ? gpa.toFixed(1) : String(gpa);
+}

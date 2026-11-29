@@ -11,6 +11,7 @@ interface Props {
     subjects: string[];
   };
 }
+import { fmtGpa } from '../lib/site';
 const { school } = Astro.props;
 type Line = { kind: 'h1' | 'kv' | 'blank' | 'h2' | 'li'; k?: string; v?: string };
 const lines: Line[] = [
@@ -19,13 +20,18 @@ const lines: Line[] = [
   { kind: 'kv', k: 'Institution', v: school.institution },
   { kind: 'kv', k: 'Location', v: school.location },
   { kind: 'kv', k: 'Graduated', v: String(school.grad_year) },
-  { kind: 'kv', k: 'GPA', v: String(school.gpa) },
+  { kind: 'kv', k: 'GPA', v: fmtGpa(school.gpa) },
   { kind: 'blank' },
   { kind: 'h2', v: 'Relevant coursework' },
   ...school.subjects.map((s) => ({ kind: 'li' as const, v: s })),
 ];
 ---
 
+<p class="edu-sum">
+  <span class="edu-school">{school.institution}</span>
+  <span class="gpa">GPA {fmtGpa(school.gpa)}</span>
+  <span class="c-muted">Class of {school.grad_year}</span>
+</p>
 <div class="buf">
   {
     lines.map((l) => (
@@ -63,6 +69,26 @@ const lines: Line[] = [
 </div>
 
 <style>
+  .edu-sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--border);
+    font-size: 0.9rem;
+  }
+  .edu-school {
+    font-weight: 700;
+  }
+  .gpa {
+    padding: 0.05rem 0.55rem;
+    font-weight: 800;
+    color: var(--on-accent);
+    background: var(--green);
+    border-radius: 999px;
+  }
   .buf {
     counter-reset: ln;
     font-size: 0.9rem;

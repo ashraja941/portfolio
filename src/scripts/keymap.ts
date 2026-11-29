@@ -5,13 +5,13 @@
  *  - Every shortcut also has a clickable equivalent.
  */
 import { navigate } from 'astro:transitions/client';
-import { LEADER, type ActionId } from '../lib/keys';
+import { LEADER, LEADER_KEY, type ActionId } from '../lib/keys';
 import { site, setMode, isTypingTarget, copyText } from './data';
-import { finderOpen, openFinder, toggleFinder } from './finder';
+import { closeFinder, finderOpen, openFinder, toggleFinder } from './finder';
 import { focusShell } from './shell';
 import { goTo, openExternal } from './commands';
 import { cycleTheme } from './theme';
-import { activateByNumber, activateRelative, currentPane, focusPane, hasDesktop, moveFocus, panes, scrollBy } from './wm';
+import { activateByNumber, activateRelative, currentPane, focusTarget, hasDesktop, moveFocus, panes, scrollBy } from './wm';
 
 /* ---------- toasts ---------- */
 
@@ -123,6 +123,13 @@ function backToProjects() {
   navigate(`${site().base}#projects`);
 }
 
+/** True if the user has text selected (page text or inside a text field): Ctrl+C should copy. */
+function hasSelection(target: EventTarget | null) {
+  if ((window.getSelection()?.toString() ?? '') !== '') return true;
+  const el = target as HTMLInputElement | null;
+  return !!el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd;
+}
+
 /* ---------- dispatcher ---------- */
 
 let pendingG = 0;
@@ -140,6 +147,26 @@ function onKeydown(e: KeyboardEvent) {
     toggleFinder();
     return;
   }
+  // Ctrl+C closes things, like in Vim: the finder, help, leader menu, or a project page.
+  // If text is selected it stays a normal copy.
+  if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && k.toLowerCase() === 'c' && !hasSelection(e.target)) {
+    if (finderOpen()) {
+      e.preventDefault();
+      return closeFinder();
+    }
+    if (helpOpen()) {
+      e.preventDefault();
+      return helpDialog()?.close();
+    }
+    if (leader) {
+      e.preventDefault();
+      return endLeader();
+    }
+    if (!isTypingTarget(e.target as Element | null) && caseData()) {
+      e.preventDefault();
+      return backToProjects();
+    }
+  }
   if (finderOpen()) return; // the finder handles its own keys
   if (helpOpen()) {
     if (k === '?' || k === 'q') {
@@ -150,7 +177,7 @@ function onKeydown(e: KeyboardEvent) {
   }
   if (leader) {
     e.preventDefault();
-    if (k === 'Escape' || k === ' ') return endLeader();
+    if (k === 'Escape' || k === LEADER_KEY) return endLeader();
     if (k.length === 1 || k === '?') return k === '?' ? (endLeader(), openHelp()) : runLeader(k);
     return endLeader();
   }
@@ -161,7 +188,7 @@ function onKeydown(e: KeyboardEvent) {
       e.preventDefault();
       (target as HTMLElement).blur();
       const pane = target?.closest<HTMLElement>('[data-pane]');
-      if (pane) focusPane(pane, { scroll: false });
+      if (pane) focusTarget(pane).focus({ preventScroll: true });
       setMode('NORMAL');
     }
     return;
@@ -196,8 +223,7 @@ function onKeydown(e: KeyboardEvent) {
     case 'i':
       handled();
       return shell();
-    case ' ':
-      if (onControl) return; // Space activates buttons / links natively
+    case LEADER_KEY:
       handled();
       return startLeader();
     case 't':
@@ -308,8 +334,10 @@ export function installKeymap() {
       if (a === 'finder') openFinder();
       else if (a === 'help') toggleHelp();
       else if (a === 'theme-cycle') cycleTheme(1);
+      else if (a === 'email') actions.email();
     }
     if ((e.target as Element).closest('[data-help-close]')) helpDialog()?.close();
+    if ((e.target as Element).closest('[data-finder-close]')) closeFinder();
     // backdrop click closes help
     if (e.target === helpDialog()) helpDialog()?.close();
   });

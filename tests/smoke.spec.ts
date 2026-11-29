@@ -1,6 +1,7 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, devices, type Page } from '@playwright/test';
 
 const HOME = '/portfolio/';
+const ORDER = ['home', 'work', 'projects', 'about', 'education', 'contact'];
 const wsCurrent = (page: Page) => page.locator('[data-ws-link][aria-current="true"]');
 
 test.beforeEach(async ({ page }) => {
@@ -8,6 +9,8 @@ test.beforeEach(async ({ page }) => {
     throw e;
   });
 });
+
+/* ---------------- Keyboard ---------------- */
 
 test('finder: Ctrl+K → search → Enter opens the case study', async ({ page }) => {
   await page.goto(HOME);
@@ -28,21 +31,41 @@ test('finder: Escape closes and restores NORMAL mode', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'NORMAL');
 });
 
-test('number keys switch workspaces; H/L cycle', async ({ page }) => {
+test('number keys jump to sections in recruiter order; H/L step', async ({ page }) => {
   await page.goto(HOME);
-  for (const [k, id] of [['2', 'about'], ['3', 'work'], ['4', 'projects'], ['5', 'education'], ['6', 'contact'], ['1', 'home']]) {
-    await page.keyboard.press(k);
+  for (const [i, id] of ORDER.entries()) {
+    if (i === 0) continue;
+    await page.keyboard.press(String(i + 1));
     await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', id);
+    await expect(page.locator(`#${id}`)).toBeInViewport();
   }
+  await page.keyboard.press('1');
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'home');
   await page.keyboard.press('Shift+L');
-  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'about');
-  await expect(page).toHaveURL(/#about$/);
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'work');
+  await expect(page).toHaveURL(/#work$/);
 });
 
-test('deep link opens the right workspace', async ({ page }) => {
-  await page.goto(`${HOME}#work`);
-  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'work');
-  await expect(page.locator('#work')).toHaveClass(/is-active/);
+test('deep link scrolls to the right section', async ({ page }) => {
+  await page.goto(`${HOME}#education`);
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'education');
+  await expect(page.locator('#education')).toBeInViewport();
+});
+
+test('Space scrolls the page (it is not a shortcut)', async ({ page }) => {
+  await page.goto(HOME);
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('Space');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'NORMAL');
+});
+
+test('leader: , then p goes to projects', async ({ page }) => {
+  await page.goto(HOME);
+  await page.keyboard.press(',');
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'LEADER');
+  await page.keyboard.press('p');
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'projects');
 });
 
 test('shell: completion, commands, and no shortcuts while typing', async ({ page }) => {
@@ -76,19 +99,11 @@ test('shell: completion, commands, and no shortcuts while typing', async ({ page
   await expect(page).toHaveURL(/projects\/gemma-text-to-sql\/$/);
 });
 
-test('leader: Space then p goes to projects', async ({ page }) => {
-  await page.goto(HOME);
-  await page.keyboard.press(' ');
-  await expect(page.locator('html')).toHaveAttribute('data-mode', 'LEADER');
-  await page.keyboard.press('p');
-  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'projects');
-});
-
 test('pane focus moves with h/j/k/l and Enter opens a project', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${HOME}#projects`);
-  await page.waitForTimeout(1500); // tiling animation
+  await page.keyboard.press('3');
   await page.keyboard.press('l');
-  await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
   const first = await page.locator('.project-tile.is-focused').getAttribute('data-title');
   await page.keyboard.press('l');
   const second = await page.locator('.project-tile.is-focused').getAttribute('data-title');
@@ -106,6 +121,7 @@ test('case study: ] next, [ prev, q back to projects', async ({ page }) => {
   await page.keyboard.press('q');
   await expect(page).toHaveURL(/portfolio\/#projects$/);
   await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'projects');
+  await expect(page.locator('#projects')).toBeInViewport();
 });
 
 test('help sheet toggles with ?', async ({ page }) => {
@@ -115,6 +131,113 @@ test('help sheet toggles with ?', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-help]')).toBeHidden();
 });
+
+/* ---------------- Recruiter-first content ---------------- */
+
+test('experience and highlights are visible without clicking anything', async ({ page }) => {
+  await page.goto(HOME);
+  await expect(page.locator('[data-area="hl"] .hl')).toHaveCount(6);
+  await expect(page.locator('[data-area="hl"]')).toBeInViewport();
+  // Every job bullet is rendered expanded (no <details>).
+  await expect(page.locator('#work details')).toHaveCount(0);
+  await expect(page.getByText('real-world patient records from Texas Children')).toBeVisible();
+  await expect(page.locator('#work .metric').first()).toHaveText('15%');
+});
+
+/* ---------------- Tiling ---------------- */
+
+test('all projects tile on one screen, most important top-left', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(HOME + '#projects');
+  await expect(page.locator('[data-tile-screen]')).toHaveCount(1);
+  const tiles = page.locator('[data-tile-screen] > [data-tile]');
+  await expect(tiles).toHaveCount(8);
+  const boxes = await tiles.evaluateAll((els) =>
+    (els as HTMLElement[]).map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })),
+  );
+  const screen = await page.locator('[data-tile-screen]').evaluate((e) => ({ w: e.clientWidth, h: e.clientHeight }));
+  for (const b of boxes) {
+    expect(b.x + b.w).toBeLessThanOrEqual(screen.w + 1);
+    expect(b.y + b.h).toBeLessThanOrEqual(screen.h + 1);
+  }
+  expect(boxes[0]).toMatchObject({ x: 0, y: 0 });
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(2); // two rows
+});
+
+test('no start-up animation: project cards are simply there', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(HOME + '#projects');
+  await page.waitForTimeout(150);
+  const state = await page.evaluate(() => ({
+    pending: document.querySelectorAll('[data-tile].is-pending').length,
+    running: [...document.querySelectorAll('[data-tile]')].flatMap((t) => t.getAnimations()).length,
+    opacity: Math.min(...[...document.querySelectorAll<HTMLElement>('[data-tile]')].map((t) => Number(getComputedStyle(t).opacity))),
+  }));
+  expect(state).toEqual({ pending: 0, running: 0, opacity: 1 });
+});
+
+test('a project card and its page share a transition name (the card expands)', async ({ page }) => {
+  await page.goto(HOME + '#projects');
+  const card = page.locator('[data-tile]').first();
+  const name = await card.evaluate((el) => getComputedStyle(el).viewTransitionName);
+  expect(name).not.toBe('none');
+  await card.click();
+  await expect(page).toHaveURL(/projects\/personal-assistant\/$/);
+  const bufName = await page.locator('.case-buf').evaluate((el) => getComputedStyle(el).viewTransitionName);
+  expect(bufName).toBe(name);
+});
+
+test('Ctrl+C closes a project page, but copies when text is selected', async ({ page }) => {
+  await page.goto(HOME + 'projects/gemma-text-to-sql/');
+  // With a selection, Ctrl+C is a normal copy.
+  await page.locator('#case-title').selectText();
+  await page.keyboard.press('Control+c');
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/gemma-text-to-sql\/$/);
+  // Without one, it closes the page.
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await page.keyboard.press('Control+c');
+  await expect(page).toHaveURL(/portfolio\/#projects$/);
+});
+
+test('Ctrl+C closes the finder and the help sheet', async ({ page }) => {
+  await page.goto(HOME);
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('[data-finder]')).toBeVisible();
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('[data-finder]')).toBeHidden();
+  await page.keyboard.press('?');
+  await expect(page.locator('[data-help]')).toBeVisible();
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('[data-help]')).toBeHidden();
+});
+
+test('mouse: status bar links, Search, Résumé and theme buttons work', async ({ page }) => {
+  await page.goto(HOME);
+  await page.locator('.statusbar [data-ws-link="about"]').click();
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'about');
+  await expect(page.locator('#about')).toBeInViewport();
+
+  await page.locator('.statusbar [data-action="finder"]').click();
+  await expect(page.locator('[data-finder]')).toBeVisible();
+  await page.locator('[data-finder-close]').click();
+  await expect(page.locator('[data-finder]')).toBeHidden();
+
+  await expect(page.locator('.statusbar a.sb-cta')).toHaveAttribute('href', /resume\.pdf$/);
+
+  const before = await page.locator('html').getAttribute('data-theme');
+  await page.locator('.statusbar [data-action="theme-cycle"]').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before!);
+});
+
+test('mouse: wheel scrolling updates the current section', async ({ page }) => {
+  await page.goto(HOME);
+  await page.mouse.move(700, 400);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
+  await expect(wsCurrent(page)).not.toHaveAttribute('data-ws-link', 'home');
+});
+
+/* ---------------- No-JS ---------------- */
 
 test('works without JavaScript', async ({ browser }) => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
@@ -127,14 +250,103 @@ test('works without JavaScript', async ({ browser }) => {
   await ctx.close();
 });
 
-test('mobile: stacked layout, workspace links scroll', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const page = await ctx.newPage();
+/* ---------------- Touch / phone ---------------- */
+
+test.describe('phone', () => {
+  const { defaultBrowserType: _ignored, ...iphone } = devices['iPhone 13'];
+  test.use({ ...iphone });
+
+  test('no horizontal overflow on any page', async ({ page }) => {
+    for (const path of ['', 'projects/personal-assistant/', '404']) {
+      await page.goto(HOME + path);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow, path || 'home').toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('tab bar taps scroll to sections; tabs are big enough to tap', async ({ page }) => {
+    await page.goto(HOME);
+    await expect(page.locator('html')).not.toHaveClass(/\bwm\b/);
+    const tab = page.locator('.statusbar [data-ws-link="contact"]');
+    const box = await tab.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    await tab.tap();
+    await expect(page.locator('#contact')).toBeInViewport();
+    await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'contact');
+  });
+
+  test('top bar: search opens full-screen and closes; résumé link present', async ({ page }) => {
+    await page.goto(HOME);
+    await expect(page.locator('.topbar .tb-resume')).toBeVisible();
+    await page.locator('.topbar [data-action="finder"]').tap();
+    await expect(page.locator('[data-finder]')).toBeVisible();
+    await page.locator('[data-finder-close]').tap();
+    await expect(page.locator('[data-finder]')).toBeHidden();
+  });
+
+  test('keyboard hints are hidden on touch devices', async ({ page }) => {
+    await page.goto(HOME);
+    await expect(page.locator('.kb-only').first()).toBeHidden();
+  });
+
+  test('tapping a project opens its case study', async ({ page }) => {
+    await page.goto(`${HOME}#projects`);
+    await page.locator('[data-tile]').first().tap();
+    await expect(page).toHaveURL(/projects\/personal-assistant\/$/);
+  });
+});
+
+test('one wheel gesture pages to the next screen and back', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(HOME);
-  await expect(page.locator('html')).not.toHaveClass(/\bwm\b/);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-  await page.locator('[data-ws-link="contact"]').click();
-  await expect(page.locator('#contact')).toBeInViewport();
-  await ctx.close();
+  const top = (id: string) =>
+    page.evaluate((id) => {
+      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      return Math.round(document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - pad);
+    }, id);
+  const y = () => page.evaluate(() => Math.round(window.scrollY));
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, 150);
+  await expect.poll(y).toBe(await top('work'));
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'work');
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(y).toBe(0);
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'home');
+});
+
+test('closing a project lands on the grid directly (no correction jump)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(HOME + 'projects/gemma-text-to-sql/');
+  const positions = await page.evaluate(
+    () =>
+      new Promise<number[]>((res) => {
+        const seen: number[] = [];
+        const s = performance.now();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+        const tick = () => {
+          const y = Math.round(window.scrollY);
+          if (y !== seen.at(-1)) seen.push(y);
+          if (performance.now() - s < 1200) requestAnimationFrame(tick);
+          else res(seen);
+        };
+        tick();
+      }),
+  );
+  // From the top of the project page straight to the projects grid: one move, no second correction.
+  expect(positions.filter((y) => y > 0)).toHaveLength(1);
+});
+
+test('a click during the close animation is not swallowed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(HOME + '#projects');
+  const box = (await page.locator('[data-tile]').nth(1).boundingBox())!;
+  await page.locator('[data-tile]').nth(6).click();
+  await expect(page).toHaveURL(/projects\/.+\/$/);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Control+c');
+  await page.waitForTimeout(80); // mid-transition
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/projects\/meal-planning-assistant\/$/, { timeout: 1500 });
 });

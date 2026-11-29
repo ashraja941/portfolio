@@ -1,6 +1,6 @@
 import { isMac, copyText, setMode } from './data';
 import { installKeymap } from './keymap';
-import { initDesktop, trackFocus, activate, hasDesktop, isWM, workspaces } from './wm';
+import { initDesktop, trackFocus, activate, hasDesktop, workspaces } from './wm';
 import { initShell, focusShell } from './shell';
 import { initFinder } from './finder';
 import { syncThemeLabels } from './theme';
@@ -82,8 +82,8 @@ function initPage() {
   const root = document.querySelector<HTMLElement>('[data-scroll-root]');
   const pct = document.querySelector<HTMLElement>('[data-scroll-pct]');
   if (root && pct) {
-    const scroller = isWM() ? root : (document.scrollingElement as HTMLElement);
-    const target: EventTarget = isWM() ? root : window;
+    const scroller = document.scrollingElement as HTMLElement;
+    const target: EventTarget = window;
     const update = () => {
       const max = scroller.scrollHeight - scroller.clientHeight;
       const y = scroller.scrollTop;
@@ -91,7 +91,7 @@ function initPage() {
     };
     update();
     target.addEventListener('scroll', update, { passive: true, signal });
-    // Focus the buffer so arrow keys / PageDown scroll it immediately.
+    // Focus the buffer so keyboard users land in the content (arrows still scroll the page).
     root.focus({ preventScroll: true });
   }
 
@@ -110,3 +110,31 @@ function initPage() {
 }
 
 document.addEventListener('astro:page-load', initPage);
+
+/*
+ * Never swallow a click during a page transition. While a view transition runs, Chrome
+ * sends every click to <html>, so a click on a project card mid-animation did nothing.
+ * Instead: end the transition at once and click whatever is really under the pointer.
+ */
+let runningTransition: ViewTransition | undefined;
+document.addEventListener('astro:before-swap', (e) => {
+  const vt = (e as Event & { viewTransition?: ViewTransition }).viewTransition;
+  if (!vt || typeof vt.skipTransition !== 'function') return;
+  runningTransition = vt;
+  vt.finished.finally(() => {
+    if (runningTransition === vt) runningTransition = undefined;
+  });
+});
+document.addEventListener(
+  'click',
+  (e) => {
+    const vt = runningTransition;
+    if (!vt || e.target !== document.documentElement || e.button !== 0) return;
+    const { clientX: x, clientY: y } = e;
+    vt.skipTransition();
+    vt.finished.finally(() =>
+      requestAnimationFrame(() => document.elementFromPoint(x, y)?.closest<HTMLElement>('a[href], button')?.click()),
+    );
+  },
+  true,
+);

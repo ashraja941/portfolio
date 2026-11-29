@@ -1,44 +1,42 @@
 ---
-import { profile, shortHash, fmtMonth, firstName } from '../lib/site';
+/* Experience as `git log --graph`: every commit fully expanded, impact numbers highlighted. */
+import { profile, shortHash, fmtMonth, splitMetrics } from '../lib/site';
 const jobs = profile.jobs;
 ---
 
 <div class="gitlog">
-  <p class="c-muted cmd">$ git log --graph --decorate <span class="c-muted">(Enter or click a commit to expand)</span></p>
+  <p class="c-muted cmd">$ git log --graph --stat</p>
   <ol role="list" class="commits">
     {
       jobs.map((job, i) => (
         <li class="commit">
-          <details open={i === 0}>
-            <summary>
-              <span class="node" aria-hidden="true" />
-              <span class="hash c-yellow">{shortHash(job.title + job.company)}</span>
-              {i === 0 && (
-                <span class="refs">
-                  (<span class="c-aqua">HEAD</span> -&gt; <span class="c-green">main</span>)
+          <span class="node" aria-hidden="true" />
+          <header class="head">
+            <span class="hash c-yellow" aria-hidden="true">
+              {shortHash(job.title + job.company)}
+            </span>
+            {i === 0 && (
+              <span class="refs" aria-hidden="true">
+                (<span class="c-aqua">HEAD</span> -&gt; <span class="c-green">main</span>)
+              </span>
+            )}
+            <h3 class="msg">
+              {job.title} <span class="c-muted">@</span> <span class="c-blue">{job.company}</span>
+            </h3>
+            <span class="date c-muted">
+              {fmtMonth(job.start_date)} – {fmtMonth(job.end_date)} · {job.location}
+            </span>
+          </header>
+          <ul role="list" class="diff">
+            {job.bullets.map((b) => (
+              <li>
+                <span class="plus" aria-hidden="true">
+                  +
                 </span>
-              )}
-              <span class="msg">
-                <strong>{job.title}</strong> <span class="c-muted">@</span> <span class="c-blue">{job.company}</span>
-              </span>
-              <span class="date c-muted">
-                {fmtMonth(job.start_date)} – {fmtMonth(job.end_date)}
-              </span>
-            </summary>
-            <div class="show">
-              <p class="c-muted meta">
-                Author: {firstName} · {job.location}
-              </p>
-              <ul role="list" class="diff">
-                {job.bullets.map((b) => (
-                  <li>
-                    <span class="plus" aria-hidden="true">+</span>
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </details>
+                <span>{splitMetrics(b).map((part) => (part.metric ? <strong class="metric">{part.text}</strong> : part.text))}</span>
+              </li>
+            ))}
+          </ul>
         </li>
       ))
     }
@@ -48,10 +46,10 @@ const jobs = profile.jobs;
 <style>
   .gitlog {
     font-size: 0.9rem;
-    max-width: 110ch;
+    max-width: 120ch;
   }
   .cmd {
-    margin-bottom: 14px;
+    margin-bottom: 16px;
     font-size: 0.82rem;
   }
   .commits {
@@ -60,73 +58,53 @@ const jobs = profile.jobs;
   }
   .commit {
     position: relative;
-    padding-left: 26px;
-    padding-bottom: 14px;
+    padding: 0 0 22px 28px;
   }
   /* graph rail */
   .commit::before {
     content: '';
     position: absolute;
     left: 6px;
-    top: 14px;
-    bottom: -4px;
+    top: 18px;
+    bottom: 0;
     border-left: 2px solid var(--border);
   }
   .commit:last-child::before {
     display: none;
   }
-  summary {
-    position: relative;
+  .node {
+    position: absolute;
+    left: 0;
+    top: 0.45em;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 3px var(--bg);
+  }
+  .head {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 0.7rem;
-    padding: 6px 10px;
-    margin-left: -10px;
-    border-radius: 7px;
-    cursor: pointer;
-    list-style: none;
-    transition: background-color 160ms var(--ease);
+    gap: 0.2rem 0.7rem;
+    margin-bottom: 8px;
   }
-  summary::-webkit-details-marker {
-    display: none;
-  }
-  summary:hover {
-    background: var(--bg-soft);
-  }
-  .node {
-    position: absolute;
-    left: -24px;
-    top: 0.65em;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--bg);
-    border: 2px solid var(--accent);
-  }
-  details[open] .node {
-    background: var(--accent);
+  .msg {
+    font-size: 1rem;
+    font-weight: 700;
   }
   .date {
     margin-left: auto;
     font-size: 0.82rem;
   }
-  .show {
-    padding: 4px 0 4px 2px;
-    animation: show-in 240ms var(--ease);
-  }
-  .meta {
-    font-size: 0.8rem;
-    margin-bottom: 6px;
-  }
   .diff {
     margin: 0;
-    padding: 8px 12px;
+    padding: 10px 14px;
     border-left: 2px solid color-mix(in srgb, var(--green) 55%, transparent);
     background: color-mix(in srgb, var(--green) 6%, transparent);
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 8px 8px 0;
     font-family: var(--sans);
-    font-size: 0.93rem;
+    font-size: 0.95rem;
     line-height: 1.6;
   }
   .diff li {
@@ -135,17 +113,28 @@ const jobs = profile.jobs;
     gap: 0.6rem;
   }
   .diff li + li {
-    margin-top: 0.35rem;
+    margin-top: 0.4rem;
   }
   .plus {
     color: var(--green);
     font-family: var(--mono);
     font-weight: 700;
   }
-  @keyframes show-in {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
+  @media (max-width: 560px) {
+    .commit {
+      padding-left: 22px;
+    }
+    .hash,
+    .refs {
+      font-size: 0.78rem;
+    }
+    .date {
+      margin-left: 0;
+      width: 100%;
+    }
+    .diff {
+      padding: 8px 10px;
+      font-size: 0.92rem;
     }
   }
 </style>

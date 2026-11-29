@@ -48,7 +48,7 @@ const links = [
     display: grid;
     place-items: center;
     min-height: calc(100dvh - var(--bar-h));
-    padding: 16px;
+    padding: calc(var(--top-h) + 16px) 16px calc(var(--bar-h) + 16px);
   }
   .nf .pane {
     width: min(680px, 100%);
