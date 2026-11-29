@@ -89,8 +89,21 @@ export function initDesktop(signal: AbortSignal) {
   signal.addEventListener('abort', () => io.disconnect());
 
   // A short last section never reaches the trigger line: treat the page bottom as "last section".
-  const unlock = () => (lockUntil = 0);
-  window.addEventListener('scrollend', unlock, { signal });
+  // When any scroll finishes, re-read the current section from the position (the observer
+  // ignores changes while a scripted glide runs).
+  let idle = 0;
+  const sync = () => {
+    lockUntil = 0;
+    const line = window.innerHeight * 0.35;
+    const el = document.documentElement;
+    const atBottom = el.scrollTop > 0 && el.scrollTop + window.innerHeight >= el.scrollHeight - 2;
+    const list = workspaces();
+    const hit = atBottom ? list.at(-1) : list.find((w) => { const r = w.getBoundingClientRect(); return r.top <= line && r.bottom > line; });
+    if (hit) setCurrent(hit.id);
+  };
+  window.addEventListener('scrollend', sync, { signal });
+  window.addEventListener('scroll', () => { clearTimeout(idle); idle = window.setTimeout(() => performance.now() >= lockUntil && sync(), 400); }, { passive: true, signal });
+  signal.addEventListener('abort', () => clearTimeout(idle));
   window.addEventListener(
     'scroll',
     () => {
@@ -127,11 +140,10 @@ export function initDesktop(signal: AbortSignal) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Softer than CSS scroll-snap: when scrolling stops and the next screen's top edge is
- * within a quarter of the viewport *in the direction you were scrolling*, glide onto it.
- * It never pulls you backwards and leaves you alone in the middle of long content.
+ * Screen paging: when scrolling stops with two screens partly visible, glide to the next
+ * screen in the direction you were scrolling (one gesture = one screen). Inside a section
+ * that is taller than the viewport, scrolling stays free until its end comes into view.
  */
-const SETTLE_RANGE = 0.25;
 const SETTLE_IDLE_MS = 140;
 
 function snapPoints(): number[] {
@@ -148,13 +160,19 @@ function initSettle(signal: AbortSignal) {
   const settle = () => {
     if (!isWM() || reduceMotion() || performance.now() < lockUntil || !dir) return;
     const y = window.scrollY;
-    const range = window.innerHeight * SETTLE_RANGE;
+    const vh = window.innerHeight - (document.querySelector<HTMLElement>('[data-statusbar]')?.offsetHeight ?? 0);
     const max = document.documentElement.scrollHeight - window.innerHeight;
-    const target = snapPoints()
-      .filter((p) => p >= 0 && p <= max)
-      .find((p) => (dir > 0 ? p > y && p - y <= range : p < y && y - p <= range));
-    if (target === undefined || Math.abs(target - y) < 2) return;
-    lockUntil = performance.now() + 700;
+    const pts = [...new Set(snapPoints().map((p) => Math.min(Math.max(p, 0), max)))].sort((m, n) => m - n);
+    // Screens around the current position: p0 <= y < p1.
+    let i = pts.findIndex((p) => p > y + 1);
+    if (i === -1) return; // already at (or past) the last screen
+    const p0 = i > 0 ? pts[i - 1]! : 0;
+    const p1 = pts[i]!;
+    // The end of a tall section: the furthest you can scroll while only seeing that section.
+    const end = Math.max(p0, p1 - vh);
+    if (y <= end + 1) return; // free reading zone (or resting exactly on a screen)
+    const target = dir > 0 ? p1 : end;
+    lockUntil = performance.now() + 900;
     window.scrollTo({ top: target, behavior: 'smooth' });
   };
   window.addEventListener(

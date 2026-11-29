@@ -270,17 +270,21 @@ test.describe('phone', () => {
   });
 });
 
-test('scrolling settles forward onto the next screen but never pulls back', async ({ page }) => {
+test('one wheel gesture pages to the next screen and back', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(HOME);
+  const top = (id: string) =>
+    page.evaluate((id) => {
+      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      return Math.round(document.getElementById(id)!.getBoundingClientRect().top + window.scrollY - pad);
+    }, id);
+  const y = () => page.evaluate(() => Math.round(window.scrollY));
   await page.mouse.move(700, 400);
   await page.mouse.wheel(0, 150);
-  await page.waitForTimeout(900);
-  expect(await page.evaluate(() => window.scrollY)).toBe(150); // small nudge stays put
-  await page.mouse.wheel(0, 550);
-  const workTop = await page.evaluate(() => {
-    const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-    return Math.round(document.getElementById('work')!.getBoundingClientRect().top + window.scrollY - pad);
-  });
-  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(workTop);
+  await expect.poll(y).toBe(await top('work'));
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'work');
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(y).toBe(0);
+  await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'home');
 });
