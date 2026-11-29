@@ -43,6 +43,28 @@ export function setMode(mode: Mode) {
   });
 }
 
+const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+
+/** Braille spinner in front of `label`; returns a stop function that restores the old text. */
+export function spinner(el: HTMLElement, label: string): () => void {
+  const old = el.textContent;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    el.textContent = `… ${label}`;
+    return () => (el.textContent = old);
+  }
+  let i = 0;
+  const draw = () => (el.textContent = `${FRAMES[i++ % FRAMES.length]} ${label}`);
+  draw();
+  const t = window.setInterval(draw, 80);
+  return () => {
+    window.clearInterval(t);
+    el.textContent = old;
+  };
+}
+
+export const CHECK_SVG =
+  '<svg class="check-draw" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.1L13 4.6"/></svg>';
+
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export const esc = (s: string) =>

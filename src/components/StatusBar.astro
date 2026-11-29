@@ -222,6 +222,9 @@ const ICONS: Record<string, string> = {
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
+  .sb-clock :global(.clock-colon) {
+    animation: blink 2s steps(1) infinite;
+  }
   .sb-pct {
     color: var(--fg);
     min-width: 5ch;

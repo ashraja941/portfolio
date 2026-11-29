@@ -54,6 +54,7 @@ const tone = (t?: string) => (t === 'accent' || !t ? 'var(--accent)' : `var(--${
           {edges.map((e) => (
             <g class="edge">
               <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke-dasharray={e.dashed ? '5 5' : undefined} marker-end={`url(#${markerId})`} />
+              {!compact && <line class="flow" x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />}
               {e.label && (
                 <g>
                   <rect x={e.mx - e.label.length * 3.4 - 6} y={e.my - 9} width={e.label.length * 6.8 + 12} height="18" rx="4" />
@@ -112,6 +113,25 @@ const tone = (t?: string) => (t === 'accent' || !t ? 'var(--accent)' : `var(--${
   .edge line {
     stroke: var(--muted);
     stroke-width: 1.5;
+  }
+  /* Data moving through the pipeline: small dots travel along each edge, arrow-wise. */
+  .edge .flow {
+    stroke: var(--accent);
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 16;
+    opacity: 0.85;
+    animation: flow 1.6s linear infinite;
+  }
+  @keyframes flow {
+    to {
+      stroke-dashoffset: -16.1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .edge .flow {
+      display: none;
+    }
   }
   .edge rect {
     fill: var(--bg);

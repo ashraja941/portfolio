@@ -7,9 +7,10 @@ const school = profile.schools[0];
 const since = Math.min(...profile.jobs.map((j) => Number(j.start_date.slice(0, 4))));
 const user = profile.full_name.split(' ')[0]!.toLowerCase();
 
-const rows: Array<{ k: string; v: string; href?: string; attr?: string; optional?: boolean }> = [
+const rows: Array<{ k: string; v: string; href?: string; attr?: string; dot?: boolean; optional?: boolean }> = [
   { k: 'Name', v: profile.full_name },
   { k: 'Role', v: profile.tagline },
+  ...(profile.status ? [{ k: 'Status', v: profile.status, dot: true }] : []),
   { k: 'Location', v: profile.location },
   { k: 'Education', v: `${school.degree} ${school.field} @ ${school.institution} · GPA ${school.gpa}` },
   { k: 'Focus', v: profile.skills.core.join(' · ') },
@@ -37,6 +38,11 @@ const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 
               <dd>
                 {r.href ? (
                   <a href={r.href}>{r.v}</a>
+                ) : r.dot ? (
+                  <span class="nf-status">
+                    <span class="pulse-dot" aria-hidden="true" />
+                    {r.v}
+                  </span>
                 ) : r.attr ? (
                   <span data-theme-name>{r.v}</span>
                 ) : (
@@ -48,7 +54,7 @@ const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 
         }
       </dl>
       <div class="nf-swatches" data-line style={`--l:${rows.length + 2}`} aria-hidden="true">
-        {swatches.map((s) => <span style={`background: var(--${s})`} />)}
+        {swatches.map((s, i) => <span style={`background: var(--${s}); --i:${i}`} />)}
       </div>
     </div>
   </div>
@@ -123,6 +129,16 @@ const swatches = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 
   .nf-swatches span {
     width: 26px;
     height: 16px;
+    transition: transform 220ms var(--ease) calc(var(--i) * 40ms);
+  }
+  .nf-swatches:hover span {
+    transform: translateY(-4px);
+  }
+  .nf-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--green);
   }
   .nf-swatches span:first-child {
     border-radius: 4px 0 0 4px;

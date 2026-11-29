@@ -126,13 +126,31 @@ test('keys hide the mouse and its hover; moving the mouse focuses the tile under
   await expect(tiles.nth(1)).toHaveClass(/is-focused/);
   // The tile under the parked mouse no longer looks hovered.
   const nameColor = (i: number) => tiles.nth(i).locator('.tile-name').evaluate((el) => getComputedStyle(el).color);
-  expect(await nameColor(0)).not.toBe(await nameColor(1));
+  await expect.poll(async () => (await nameColor(0)) !== (await nameColor(1))).toBe(true);
   expect(await page.evaluate(() => getComputedStyle(document.body).cursor)).toBe('none');
   // Moving the mouse brings it back and the selection follows it.
   await page.mouse.move(box.x + 120, box.y + 140, { steps: 3 });
   await expect(page.locator('html')).not.toHaveClass(/kb-nav/);
   await expect(tiles.nth(0)).toHaveClass(/is-focused/);
   await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
+});
+
+test('after scrolling or jumping, focus moves to the first pane on screen', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${HOME}#projects`);
+  await page.keyboard.press('3');
+  await page.keyboard.press('l');
+  await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
+  await page.keyboard.press('G');
+  await expect(page.locator('#contact [data-pane].is-focused').first()).toBeVisible();
+  await page.keyboard.press('g');
+  await page.keyboard.press('g');
+  await expect(page.locator('#home [data-pane].is-focused')).toHaveAttribute('data-title', 'neofetch');
+  await page.keyboard.press('3');
+  await page.locator('.project-tile').nth(5).focus();
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, -1000);
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-pane].is-focused')?.closest('section')?.id)).toBe('work');
 });
 
 test('closing a project returns focus to the tile it was opened from', async ({ page }) => {
@@ -386,4 +404,63 @@ test('a click during the close animation is not swallowed', async ({ page }) => 
   await page.waitForTimeout(80); // mid-transition
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page).toHaveURL(/projects\/meal-planning-assistant\/$/, { timeout: 1500 });
+});
+
+/* ---------------- Ambient motion ---------------- */
+
+const running = (page: Page, sel: string, pseudo?: string) =>
+  page.locator(sel).first().evaluate(
+    (el, ps) => el.getAnimations({ subtree: !!ps }).filter((a) => a.playState === 'running').length,
+    pseudo,
+  );
+
+test('ambient touches: idle shell cursor, live dots, HEAD ripple, flowing diagram', async ({ page }) => {
+  await page.goto(HOME);
+  const idle = page.locator('.shell-idle');
+  await expect(idle).toBeVisible();
+  expect(await running(page, '.shell-idle')).toBeGreaterThan(0);
+  await page.keyboard.press(':');
+  await expect(idle).toBeHidden();
+  await page.keyboard.type('ls');
+  await page.locator('body').click({ position: { x: 5, y: 5 } });
+  await expect(idle).toBeHidden(); // text in the box: no idle cursor
+  await expect(page.locator('.nf-status')).toContainText('open to work');
+  expect(await running(page, '.nf-status .pulse-dot', 'after')).toBeGreaterThan(0);
+  expect(await running(page, '.commit .node.pulse-ring', 'after')).toBeGreaterThan(0);
+  await expect(page.locator('.commit .node.pulse-ring')).toHaveCount(1);
+  expect(await running(page, '.ping-prompt .cursor')).toBeGreaterThan(0);
+  await expect(page.locator('[data-clock] .clock-colon')).toHaveCount(1);
+  await page.goto(`${HOME}projects/personal-assistant/`);
+  expect(await running(page, '.edge .flow')).toBeGreaterThan(0);
+});
+
+test('reduced motion: cursors are solid and dots still', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(HOME);
+  expect(await running(page, '.shell-idle')).toBe(0);
+  await expect(page.locator('.shell-idle')).toHaveCSS('opacity', '1');
+  expect(await running(page, '.nf-status .pulse-dot', 'after')).toBe(0);
+  await page.goto(`${HOME}projects/personal-assistant/`);
+  await expect(page.locator('.edge .flow').first()).toBeHidden();
+});
+
+test('opening a prefetched project never flashes the loading spinner', async ({ page }) => {
+  await page.goto(`${HOME}#projects`);
+  const tile = page.locator('.project-tile').first();
+  await tile.hover();
+  await page.waitForTimeout(400); // hover prefetch
+  const seen = page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        let spun = false;
+        const obs = new MutationObserver(() => {
+          if (/LOADING/.test(document.querySelector('.sb-mode')?.textContent ?? '')) spun = true;
+        });
+        obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+        document.addEventListener('astro:after-swap', () => resolve(spun), { once: true });
+      }),
+  );
+  await tile.click();
+  expect(await seen).toBe(false);
+  await expect(page.locator('.sb-mode')).not.toContainText('LOADING');
 });

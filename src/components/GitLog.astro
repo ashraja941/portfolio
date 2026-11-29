@@ -10,7 +10,7 @@ const jobs = profile.jobs;
     {
       jobs.map((job, i) => (
         <li class="commit">
-          <span class="node" aria-hidden="true" />
+          <span class:list={["node", { "pulse-ring": i === 0 }]} aria-hidden="true" />
           <header class="head">
             <span class="hash c-yellow" aria-hidden="true">
               {shortHash(job.title + job.company)}
@@ -81,6 +81,10 @@ const jobs = profile.jobs;
     border-radius: 50%;
     background: var(--accent);
     box-shadow: 0 0 0 3px var(--bg);
+  }
+  /* The current job (HEAD) ripples slowly. */
+  .node.pulse-ring {
+    --pulse-dur: 3.2s;
   }
   .head {
     display: flex;
