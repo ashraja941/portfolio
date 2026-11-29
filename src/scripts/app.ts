@@ -10,6 +10,38 @@ installKeymap();
 // Highlight the pane that owns focus (keyboard, click or Tab).
 document.addEventListener('focusin', (e) => trackFocus(e.target));
 
+/*
+ * One selection, shared by keyboard and mouse. A key press hides the cursor and mutes hover
+ * styles (html.kb-nav) so a tile under a parked mouse doesn't look selected next to the
+ * focused one. Moving the mouse brings it back, and pointing at a project tile focuses it,
+ * so the two never disagree.
+ */
+const root = document.documentElement;
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    root.classList.add('kb-nav');
+  },
+  true,
+);
+document.addEventListener(
+  'pointermove',
+  (e) => {
+    if (e.pointerType !== 'mouse') return;
+    // Ignore the synthetic zero-distance moves some browsers send after scrolling.
+    if (root.classList.contains('kb-nav')) {
+      if (Math.abs(e.movementX) + Math.abs(e.movementY) < 3) return;
+      root.classList.remove('kb-nav');
+    }
+    const tile = (e.target as Element).closest?.<HTMLElement>('[data-tile]');
+    const active = document.activeElement;
+    if (!tile || tile === active || active?.matches('input, textarea, [contenteditable]')) return;
+    tile.focus({ preventScroll: true });
+  },
+  { passive: true },
+);
+
 // In window-manager mode, in-page workspace links switch workspace instead of scrolling.
 // Capture phase so this runs before the view-transition router sees the click.
 document.addEventListener(
@@ -93,6 +125,22 @@ function initPage() {
     target.addEventListener('scroll', update, { passive: true, signal });
     // Focus the buffer so keyboard users land in the content (arrows still scroll the page).
     root.focus({ preventScroll: true });
+  }
+
+  // Remember the project that was opened; when we come back, that tile is focused again.
+  try {
+    if (document.querySelector('[data-case]')) {
+      sessionStorage.setItem('return-tile', location.pathname);
+    } else {
+      const from = sessionStorage.getItem('return-tile');
+      sessionStorage.removeItem('return-tile');
+      const tile = [...document.querySelectorAll<HTMLAnchorElement>('a[data-tile]')].find(
+        (a) => new URL(a.href).pathname === from,
+      );
+      tile?.focus({ preventScroll: true });
+    }
+  } catch {
+    /* ignore */
   }
 
   // Coming from another page with ":" — focus the shell once we're home.
