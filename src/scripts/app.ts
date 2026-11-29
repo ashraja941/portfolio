@@ -1,4 +1,4 @@
-import { isMac, copyText, setMode } from './data';
+import { isMac, copyText, setMode, spinner, CHECK_SVG } from './data';
 import { installKeymap } from './keymap';
 import { initDesktop, trackFocus, activate, hasDesktop, workspaces } from './wm';
 import { initShell, focusShell } from './shell';
@@ -60,6 +60,27 @@ document.addEventListener(
   true,
 );
 
+/*
+ * Page loads: if one takes longer than 120ms (not prefetched), the mode pill shows a braille
+ * spinner until the new page swaps in. Prefetched pages never flash it.
+ */
+let navTimer = 0;
+let stopSpin: (() => void) | undefined;
+const endNavSpinner = () => {
+  window.clearTimeout(navTimer);
+  stopSpin?.();
+  stopSpin = undefined;
+};
+document.addEventListener('astro:before-preparation', () => {
+  endNavSpinner();
+  navTimer = window.setTimeout(() => {
+    const pill = document.querySelector<HTMLElement>('.sb-mode[data-mode]');
+    if (pill) stopSpin = spinner(pill, 'LOADING');
+  }, 120);
+});
+document.addEventListener('astro:before-swap', endNavSpinner);
+document.addEventListener('astro:after-swap', endNavSpinner);
+
 let pageAbort: AbortController | null = null;
 let clockTimer = 0;
 
@@ -76,11 +97,21 @@ function initPage() {
 
   if (isMac) document.querySelectorAll('[data-mod]').forEach((el) => (el.textContent = '⌘'));
 
-  // Status-bar clock.
+  // Status-bar clock; the colon blinks like tmux.
+  const fmt = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
   const tick = () => {
     const now = new Date();
+    const parts = fmt.formatToParts(now);
     document.querySelectorAll<HTMLTimeElement>('[data-clock]').forEach((el) => {
-      el.textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      el.replaceChildren(
+        ...parts.map((p) => {
+          if (p.type !== 'literal' || p.value.trim() !== ':') return document.createTextNode(p.value);
+          const colon = document.createElement('span');
+          colon.className = 'clock-colon';
+          colon.textContent = p.value;
+          return colon;
+        }),
+      );
       el.dateTime = now.toISOString();
     });
   };
@@ -98,7 +129,7 @@ function initPage() {
         if (!ok) return void (location.href = a.href);
         const hint = a.parentElement?.querySelector<HTMLElement>('[data-copy-hint]');
         if (hint) {
-          hint.textContent = 'copied ✓';
+          hint.innerHTML = `copied ${CHECK_SVG}`;
           hint.classList.add('is-copied');
           window.setTimeout(() => {
             hint.textContent = '(click to copy)';

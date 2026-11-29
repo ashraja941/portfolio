@@ -6,7 +6,7 @@
  */
 import { navigate } from 'astro:transitions/client';
 import { LEADER, LEADER_KEY, type ActionId } from '../lib/keys';
-import { site, setMode, isTypingTarget, copyText } from './data';
+import { site, setMode, isTypingTarget, copyText, CHECK_SVG } from './data';
 import { closeFinder, finderOpen, openFinder, toggleFinder } from './finder';
 import { focusShell } from './shell';
 import { goTo, openExternal } from './commands';
@@ -15,7 +15,7 @@ import { activateByNumber, activateRelative, currentPane, focusTarget, hasDeskto
 
 /* ---------- toasts ---------- */
 
-export function toast(msg: string) {
+export function toast(msg: string, check = false) {
   let el = document.querySelector<HTMLElement>('[data-toast]');
   if (!el) {
     el = document.createElement('div');
@@ -25,6 +25,7 @@ export function toast(msg: string) {
     document.body.append(el);
   }
   el.textContent = msg;
+  if (check) el.insertAdjacentHTML('beforeend', ` ${CHECK_SVG}`);
   el.classList.remove('is-on');
   void el.offsetWidth;
   el.classList.add('is-on');
@@ -59,7 +60,7 @@ export const actions: Record<ActionId, () => void> = {
   'ws:contact': () => goTo('contact'),
   resume: () => openExternal(site().contact.resume),
   email: () => {
-    void copyText(site().contact.email).then((ok) => toast(ok ? `copied ${site().contact.email} ✓` : site().contact.email));
+    void copyText(site().contact.email).then((ok) => ok ? toast(`copied ${site().contact.email}`, true) : toast(site().contact.email));
   },
   github: () => openExternal(site().contact.github),
   linkedin: () => openExternal(site().contact.linkedin),
