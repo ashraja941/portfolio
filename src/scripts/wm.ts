@@ -98,6 +98,7 @@ export function initDesktop(signal: AbortSignal) {
     const list = workspaces();
     const hit = atBottom ? list.at(-1) : list.find((w) => { const r = w.getBoundingClientRect(); return r.top <= line && r.bottom > line; });
     if (hit) setCurrent(hit.id);
+    focusInView();
   };
   window.addEventListener('scrollend', sync, { signal });
   window.addEventListener('scroll', () => { clearTimeout(idle); idle = window.setTimeout(() => performance.now() >= lockUntil && sync(), 400); }, { passive: true, signal });
@@ -227,6 +228,31 @@ export function trackFocus(target: EventTarget | null) {
   const ws = pane.closest<HTMLElement>('section[data-ws]');
   if (ws) lastPane.set(ws.id, pane);
   document.querySelectorAll('[data-pane-name]').forEach((el) => (el.textContent = pane.dataset.title ?? ''));
+}
+
+/** How much of a pane is on screen (1 = all of it, or it fills the whole view). */
+function inView(p: HTMLElement): number {
+  const r = p.getBoundingClientRect();
+  const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top-h')) || 0;
+  const bottom = window.innerHeight - (document.querySelector<HTMLElement>('[data-statusbar]')?.offsetHeight ?? 0);
+  const seen = Math.min(r.bottom, bottom) - Math.max(r.top, top);
+  return seen <= 0 ? 0 : seen / Math.min(r.height, bottom - top);
+}
+
+/**
+ * After a scroll or jump (wheel, gg, G, Space, number keys) the focus follows the view: if the
+ * focused pane has mostly left the screen, the first pane on screen takes over.
+ */
+function focusInView() {
+  if (!isWM()) return;
+  const active = document.activeElement;
+  // Leave overlays (finder, help) alone.
+  if (active && active !== document.body && !active.closest('[data-pane]')) return;
+  const cur = currentPane();
+  if (cur && inView(cur) >= 0.5) return;
+  const list = panes();
+  const next = list.find((p) => inView(p) >= 0.6) ?? list.find((p) => inView(p) > 0);
+  if (next && next !== cur) focusTarget(next).focus({ preventScroll: true });
 }
 
 type Dir = 'h' | 'j' | 'k' | 'l';

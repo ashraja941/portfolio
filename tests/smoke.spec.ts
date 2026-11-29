@@ -135,6 +135,24 @@ test('keys hide the mouse and its hover; moving the mouse focuses the tile under
   await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
 });
 
+test('after scrolling or jumping, focus moves to the first pane on screen', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${HOME}#projects`);
+  await page.keyboard.press('3');
+  await page.keyboard.press('l');
+  await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
+  await page.keyboard.press('G');
+  await expect(page.locator('#contact [data-pane].is-focused').first()).toBeVisible();
+  await page.keyboard.press('g');
+  await page.keyboard.press('g');
+  await expect(page.locator('#home [data-pane].is-focused')).toHaveAttribute('data-title', 'neofetch');
+  await page.keyboard.press('3');
+  await page.locator('.project-tile').nth(5).focus();
+  await page.mouse.move(700, 400);
+  await page.mouse.wheel(0, -1000);
+  await expect.poll(() => page.evaluate(() => document.querySelector('[data-pane].is-focused')?.closest('section')?.id)).toBe('work');
+});
+
 test('closing a project returns focus to the tile it was opened from', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${HOME}#projects`);
