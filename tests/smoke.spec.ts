@@ -112,6 +112,43 @@ test('pane focus moves with h/j/k/l and Enter opens a project', async ({ page })
   await expect(page).toHaveURL(new RegExp(`projects/${second}/$`));
 });
 
+test('keys hide the mouse and its hover; moving the mouse focuses the tile under it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${HOME}#projects`);
+  const tiles = page.locator('.project-tile');
+  const box = (await tiles.nth(0).boundingBox())!;
+  await page.mouse.move(box.x + 40, box.y + 60);
+  await page.mouse.move(box.x + 60, box.y + 80);
+  await expect(tiles.nth(0)).toHaveClass(/is-focused/);
+  await page.keyboard.press('l');
+  await expect(page.locator('html')).toHaveClass(/kb-nav/);
+  await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
+  await expect(tiles.nth(1)).toHaveClass(/is-focused/);
+  // The tile under the parked mouse no longer looks hovered.
+  const nameColor = (i: number) => tiles.nth(i).locator('.tile-name').evaluate((el) => getComputedStyle(el).color);
+  expect(await nameColor(0)).not.toBe(await nameColor(1));
+  expect(await page.evaluate(() => getComputedStyle(document.body).cursor)).toBe('none');
+  // Moving the mouse brings it back and the selection follows it.
+  await page.mouse.move(box.x + 120, box.y + 140, { steps: 3 });
+  await expect(page.locator('html')).not.toHaveClass(/kb-nav/);
+  await expect(tiles.nth(0)).toHaveClass(/is-focused/);
+  await expect(page.locator('.project-tile.is-focused')).toHaveCount(1);
+});
+
+test('closing a project returns focus to the tile it was opened from', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${HOME}#projects`);
+  await page.keyboard.press('3');
+  for (const k of ['l', 'l', 'j']) await page.keyboard.press(k);
+  const picked = await page.locator('.project-tile.is-focused').getAttribute('data-title');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`projects/${picked}/$`));
+  await page.keyboard.press('q');
+  await expect(page).toHaveURL(/#projects$/);
+  await expect(page.locator('.project-tile.is-focused')).toHaveAttribute('data-title', picked!);
+  await expect(page.locator(`.project-tile[data-title="${picked}"]`)).toBeFocused();
+});
+
 test('case study: ] next, [ prev, q back to projects', async ({ page }) => {
   await page.goto(`${HOME}projects/personal-assistant/`);
   await page.keyboard.press(']');

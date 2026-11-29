@@ -69,6 +69,12 @@ a:hover {
   text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
 }
 
+/* Keyboard in use: hide the mouse cursor until the mouse moves again. */
+html.kb-nav,
+html.kb-nav * {
+  cursor: none !important;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

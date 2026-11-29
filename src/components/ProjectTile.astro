@@ -47,7 +47,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     outline: none;
     cursor: pointer;
   }
-  .project-tile:hover {
+  :global(html:not(.kb-nav)) .project-tile:hover {
     text-decoration: none;
     border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   }
@@ -69,7 +69,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
   .is-big .tile-name {
     font-size: 1.3rem;
   }
-  .project-tile:hover .tile-name,
+  :global(html:not(.kb-nav)) .project-tile:hover .tile-name,
   .project-tile.is-focused .tile-name {
     color: var(--accent);
   }
@@ -101,7 +101,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     font-weight: 600;
     color: var(--accent-2);
   }
-  .project-tile:hover .tile-open,
+  :global(html:not(.kb-nav)) .project-tile:hover .tile-open,
   .project-tile.is-focused .tile-open {
     color: var(--accent);
   }
