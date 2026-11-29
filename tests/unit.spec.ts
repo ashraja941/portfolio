@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { Dwindle, dwindleLayout, type Rect } from '../src/lib/tiling';
+import { Dwindle, balancedLayout, dwindleLayout, type Rect } from '../src/lib/tiling';
 import { splitMetrics } from '../src/lib/text';
 
 const BOX: Rect = { x: 0, y: 0, w: 1400, h: 820 };
@@ -72,4 +72,29 @@ test.describe('metric highlighting', () => {
     expect(parts.map((p) => p.text).join('')).toBe(s);
     expect(parts.filter((p) => p.metric).map((p) => p.text)).toEqual(['15%', '500,000+', '40x', '2×']);
   });
+});
+
+test.describe('balanced tiling', () => {
+  test('8 windows on a wide screen form a 4 × 2 grid in reading order', () => {
+    const r = balancedLayout(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], { x: 0, y: 0, w: 2560, h: 1280 }, { gapsIn: 0, gapsOut: 0 });
+    const row = (id: string) => r.get(id)!.y;
+    const col = (id: string) => r.get(id)!.x;
+    expect(['a', 'b', 'c', 'd'].map(row)).toEqual([0, 0, 0, 0]);
+    expect(['e', 'f', 'g', 'h'].map(row)).toEqual([640, 640, 640, 640]);
+    expect(['a', 'b', 'c', 'd'].map(col)).toEqual([0, 640, 1280, 1920]);
+    for (const v of r.values()) expect([v.w, v.h]).toEqual([640, 640]);
+  });
+
+  for (const n of [1, 2, 3, 5, 6, 7, 8]) {
+    test(`${n} windows: equal-ish areas, no overlaps, full coverage`, () => {
+      const ids = Array.from({ length: n }, (_, i) => String(i));
+      const rects = [...balancedLayout(ids, BOX, { gapsIn: GI, gapsOut: 0 }).values()];
+      expect(rects).toHaveLength(n);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) expect(overlaps(rects[i]!, rects[j]!)).toBe(false);
+      const area = rects.reduce((s, q) => s + (q.w + (q.x > 0 ? GI : 0) + (q.x + q.w < BOX.w ? GI : 0)) * (q.h + (q.y > 0 ? GI : 0) + (q.y + q.h < BOX.h ? GI : 0)), 0);
+      expect(Math.abs(area - BOX.w * BOX.h)).toBeLessThan(n * 4 * (BOX.w + BOX.h) * 0.01 + 50);
+      const areas = rects.map((q) => q.w * q.h);
+      expect(Math.max(...areas) / Math.min(...areas)).toBeLessThan(1.15);
+    });
+  }
 });

@@ -146,29 +146,32 @@ test('experience and highlights are visible without clicking anything', async ({
 
 /* ---------------- Tiling ---------------- */
 
-test('projects tile as dwindle (big left, then halving to the right)', async ({ page }) => {
+test('all projects tile on one screen, most important top-left', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(`${HOME}#projects`);
-  const boxes = await page.locator('[data-tile-screen="featured"] > [data-tile]').evaluateAll((els) =>
+  await page.goto(HOME + '#projects');
+  await expect(page.locator('[data-tile-screen]')).toHaveCount(1);
+  const tiles = page.locator('[data-tile-screen] > [data-tile]');
+  await expect(tiles).toHaveCount(8);
+  const boxes = await tiles.evaluateAll((els) =>
     (els as HTMLElement[]).map((e) => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight })),
   );
-  expect(boxes).toHaveLength(4);
-  const [a, b, c, d] = boxes as [typeof boxes[0], typeof boxes[0], typeof boxes[0], typeof boxes[0]];
-  expect(a.x).toBe(0);
-  expect(b.x).toBeGreaterThan(a.w); // window 2 sits to the right of window 1
-  expect(c.y).toBeGreaterThan(b.y + b.h - 1); // window 3 below window 2
-  expect(d.x).toBeGreaterThan(c.x + c.w - 1); // window 4 right of window 3
-  expect(d.y).toBe(c.y);
+  const screen = await page.locator('[data-tile-screen]').evaluate((e) => ({ w: e.clientWidth, h: e.clientHeight }));
+  for (const b of boxes) {
+    expect(b.x + b.w).toBeLessThanOrEqual(screen.w);
+    expect(b.y + b.h).toBeLessThanOrEqual(screen.h);
+  }
+  expect(boxes[0]).toMatchObject({ x: 0, y: 0 });
+  expect(new Set(boxes.map((b) => b.y)).size).toBe(2); // two rows
 });
 
 test('tiling animates once per session, not again after returning from a project', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(HOME);
   await page.keyboard.press('3');
-  await expect(page.locator('[data-tile-screen="featured"] .is-pending')).toHaveCount(0, { timeout: 5000 });
+  await expect(page.locator('[data-tile-screen] .is-pending')).toHaveCount(0, { timeout: 5000 });
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tiling-played'))).toBe('1');
 
-  await page.locator('[data-tile-screen="featured"] > [data-tile]').first().click();
+  await page.locator('[data-tile-screen] > [data-tile]').first().click();
   await expect(page).toHaveURL(/projects\/[^/]+\/$/);
   await page.keyboard.press('q');
   await expect(page).toHaveURL(/#projects$/);

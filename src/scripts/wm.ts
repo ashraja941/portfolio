@@ -2,9 +2,9 @@
  * Desktop behaviour for the home page: workspaces are stacked screens that scroll
  * like a normal page (mouse wheel, trackpad, touch, keyboard). This module tracks
  * the current workspace, moves pane focus, and tiles the projects screens with
- * Hyprland-style dwindle (see src/lib/tiling.ts).
+ * a balanced BSP layout (see src/lib/tiling.ts).
  */
-import { dwindleLayout, type Rect } from '../lib/tiling';
+import { balancedLayout, type Rect } from '../lib/tiling';
 
 const WM_QUERY = '(min-width: 900px) and (min-height: 560px)';
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -314,7 +314,7 @@ export function scrollBy(kind: 'down' | 'up' | 'half-down' | 'half-up' | 'top' |
 }
 
 /* ------------------------------------------------------------------ */
-/* Dwindle tiling for the projects screens                             */
+/* Tiling for the projects screen                                     */
 /* ------------------------------------------------------------------ */
 
 const ANIM_KEY = 'tiling-played';
@@ -337,7 +337,7 @@ function place(el: HTMLElement, r: Rect) {
 
 function layoutScreen(s: HTMLElement) {
   const tiles = tilesOf(s);
-  const rects = dwindleLayout(ids(tiles.length), boxOf(s), GAPS);
+  const rects = balancedLayout(ids(tiles.length), boxOf(s), GAPS);
   tiles.forEach((t, i) => {
     t.getAnimations().forEach((a) => a.cancel());
     t.classList.remove('is-pending');
@@ -365,13 +365,13 @@ function relayoutAll() {
   }
 }
 
-/** Open the windows one by one: each new window splits the newest one (dwindle). */
+/** Open the windows one by one; existing windows re-tile to make room (balanced BSP). */
 function animateScreen(s: HTMLElement) {
   const tiles = tilesOf(s);
   tiles.forEach((_t, i) => {
     window.setTimeout(() => {
       if (!isWM() || !s.classList.contains('is-tiled')) return;
-      const rects = dwindleLayout(ids(i + 1), boxOf(s), GAPS);
+      const rects = balancedLayout(ids(i + 1), boxOf(s), GAPS);
       // Existing windows move/resize from wherever they are right now.
       for (let j = 0; j < i; j++) {
         const el = tiles[j]!;

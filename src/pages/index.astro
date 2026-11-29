@@ -12,12 +12,7 @@ import StatusBar from '../components/StatusBar.astro';
 import { profile, getProjects, resumeUrl, WORKSPACES, firstName } from '../lib/site';
 
 const projects = await getProjects();
-// Dwindle gets cramped past four windows, so projects are tiled four per screen,
-// most important first (the first window in each screen gets the biggest tile).
-const screens = [
-  { id: 'featured', label: 'Featured projects', items: projects.slice(0, 4) },
-  { id: 'more', label: 'More projects', items: projects.slice(4) },
-].filter((s) => s.items.length);
+// All projects tile on one screen (balanced BSP), most important first (top-left).
 const ws = Object.fromEntries(WORKSPACES.map((w) => [w.id, w]));
 const c = profile.contact;
 const user = firstName.toLowerCase();
@@ -40,15 +35,9 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
 
     <section class="workspace ws-projects" id="projects" data-ws="projects" aria-labelledby="ws-projects">
       <h2 class="ws-heading" id="ws-projects"><span class="ws-num">{ws.projects.num}</span> ~/projects</h2>
-      {
-        screens.map((s, si) => (
-          <div class="tile-screen" data-tile-screen={s.id} role="group" aria-label={s.label}>
-            {s.items.map((p, i) => (
-              <ProjectTile project={p} index={si * 4 + i} big={i === 0} />
-            ))}
-          </div>
-        ))
-      }
+      <div class="tile-screen" data-tile-screen="all" role="group" aria-label="Projects">
+        {projects.map((p, i) => <ProjectTile project={p} index={i} />)}
+      </div>
     </section>
 
     <section class="workspace" id="about" data-ws="about" aria-labelledby="ws-about">
@@ -159,7 +148,8 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
   }
   :global(html.wm) .tile-screen {
     position: relative;
-    height: max(560px, calc(100dvh - var(--bar-h) - var(--gap) * 2));
+    /* At least ~370px per row so two rows of windows stay readable on short screens. */
+    height: max(760px, calc(100dvh - var(--bar-h) - var(--gap) * 2));
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-rows: minmax(0, 1fr);
   }
