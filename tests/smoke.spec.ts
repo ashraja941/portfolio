@@ -157,39 +157,60 @@ test('all projects tile on one screen, most important top-left', async ({ page }
   );
   const screen = await page.locator('[data-tile-screen]').evaluate((e) => ({ w: e.clientWidth, h: e.clientHeight }));
   for (const b of boxes) {
-    expect(b.x + b.w).toBeLessThanOrEqual(screen.w);
-    expect(b.y + b.h).toBeLessThanOrEqual(screen.h);
+    expect(b.x + b.w).toBeLessThanOrEqual(screen.w + 1);
+    expect(b.y + b.h).toBeLessThanOrEqual(screen.h + 1);
   }
   expect(boxes[0]).toMatchObject({ x: 0, y: 0 });
   expect(new Set(boxes.map((b) => b.y)).size).toBe(2); // two rows
 });
 
-test('tiling animates on load and refresh, not again after returning from a project', async ({ page }) => {
+test('no start-up animation: project cards are simply there', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto(HOME);
-  await page.keyboard.press('3');
-  await expect(page.locator('[data-tile-screen] .is-pending')).toHaveCount(0, { timeout: 5000 });
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('tiling-played'))).toBe('1');
-
-  await page.locator('[data-tile-screen] > [data-tile]').first().click();
-  await expect(page).toHaveURL(/projects\/[^/]+\/$/);
-  await page.keyboard.press('q');
-  await expect(page).toHaveURL(/#projects$/);
+  await page.goto(HOME + '#projects');
+  await page.waitForTimeout(150);
   const state = await page.evaluate(() => ({
     pending: document.querySelectorAll('[data-tile].is-pending').length,
     running: [...document.querySelectorAll('[data-tile]')].flatMap((t) => t.getAnimations()).length,
+    opacity: Math.min(...[...document.querySelectorAll<HTMLElement>('[data-tile]')].map((t) => Number(getComputedStyle(t).opacity))),
   }));
-  expect(state).toEqual({ pending: 0, running: 0 });
-
-  // A hard refresh replays it on purpose.
-  await page.reload();
-  await expect
-    .poll(() => page.evaluate(() => [...document.querySelectorAll('[data-tile]')].some((t) => t.classList.contains('is-pending') || t.getAnimations().length > 0)), { timeout: 3000 })
-    .toBe(true);
-  await expect(page.locator('[data-tile].is-pending')).toHaveCount(0, { timeout: 5000 });
+  expect(state).toEqual({ pending: 0, running: 0, opacity: 1 });
 });
 
-/* ---------------- Mouse ---------------- */
+test('a project card and its page share a transition name (the card expands)', async ({ page }) => {
+  await page.goto(HOME + '#projects');
+  const card = page.locator('[data-tile]').first();
+  const name = await card.evaluate((el) => getComputedStyle(el).viewTransitionName);
+  expect(name).not.toBe('none');
+  await card.click();
+  await expect(page).toHaveURL(/projects\/personal-assistant\/$/);
+  const bufName = await page.locator('.case-buf').evaluate((el) => getComputedStyle(el).viewTransitionName);
+  expect(bufName).toBe(name);
+});
+
+test('Ctrl+C closes a project page, but copies when text is selected', async ({ page }) => {
+  await page.goto(HOME + 'projects/gemma-text-to-sql/');
+  // With a selection, Ctrl+C is a normal copy.
+  await page.locator('#case-title').selectText();
+  await page.keyboard.press('Control+c');
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/gemma-text-to-sql\/$/);
+  // Without one, it closes the page.
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await page.keyboard.press('Control+c');
+  await expect(page).toHaveURL(/portfolio\/#projects$/);
+});
+
+test('Ctrl+C closes the finder and the help sheet', async ({ page }) => {
+  await page.goto(HOME);
+  await page.keyboard.press('Control+k');
+  await expect(page.locator('[data-finder]')).toBeVisible();
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('[data-finder]')).toBeHidden();
+  await page.keyboard.press('?');
+  await expect(page.locator('[data-help]')).toBeVisible();
+  await page.keyboard.press('Control+c');
+  await expect(page.locator('[data-help]')).toBeHidden();
+});
 
 test('mouse: status bar links, Search, Résumé and theme buttons work', async ({ page }) => {
   await page.goto(HOME);

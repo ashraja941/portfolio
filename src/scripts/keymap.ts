@@ -123,6 +123,13 @@ function backToProjects() {
   navigate(`${site().base}#projects`);
 }
 
+/** True if the user has text selected (page text or inside a text field): Ctrl+C should copy. */
+function hasSelection(target: EventTarget | null) {
+  if ((window.getSelection()?.toString() ?? '') !== '') return true;
+  const el = target as HTMLInputElement | null;
+  return !!el && typeof el.selectionStart === 'number' && el.selectionStart !== el.selectionEnd;
+}
+
 /* ---------- dispatcher ---------- */
 
 let pendingG = 0;
@@ -139,6 +146,26 @@ function onKeydown(e: KeyboardEvent) {
     if (helpOpen()) helpDialog()?.close();
     toggleFinder();
     return;
+  }
+  // Ctrl+C closes things, like in Vim: the finder, help, leader menu, or a project page.
+  // If text is selected it stays a normal copy.
+  if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && k.toLowerCase() === 'c' && !hasSelection(e.target)) {
+    if (finderOpen()) {
+      e.preventDefault();
+      return closeFinder();
+    }
+    if (helpOpen()) {
+      e.preventDefault();
+      return helpDialog()?.close();
+    }
+    if (leader) {
+      e.preventDefault();
+      return endLeader();
+    }
+    if (!isTypingTarget(e.target as Element | null) && caseData()) {
+      e.preventDefault();
+      return backToProjects();
+    }
   }
   if (finderOpen()) return; // the finder handles its own keys
   if (helpOpen()) {

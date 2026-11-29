@@ -11,13 +11,13 @@ const { project: p, index, big = false } = Astro.props;
 const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 'var(--green)'];
 ---
 
-<a class:list={['pane', 'project-tile', { 'is-big': big }]} data-pane data-title={p.id} data-tile href={projectUrl(p)} style={`--i:${index}`}>
+<a class:list={['pane', 'project-tile', { 'is-big': big }]} data-pane data-title={p.id} data-tile href={projectUrl(p)} style={`--i:${index}`} transition:name={`card-${p.id}`} transition:animate="initial">
   <header class="pane-bar">
     <span class="pane-title">{p.id}</span>
     <span class="pane-hint">{p.data.year}</span>
   </header>
   <div class="pane-body tile-body">
-    <h3 class="tile-name" transition:name={`proj-${p.id}`}>{p.data.name}</h3>
+    <h3 class="tile-name">{p.data.name}</h3>
     <p class="tile-summary">
       {splitMetrics(summaryOf(p)).map((part) => (part.metric ? <strong class="metric">{part.text}</strong> : part.text))}
     </p>
@@ -40,6 +40,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
 
 <style>
   .project-tile {
+    view-transition-class: card;
     color: inherit;
     text-decoration: none;
     overflow: hidden;
@@ -105,7 +106,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     color: var(--accent);
   }
   /* Fixed-size windows: fade out text that does not fit instead of cutting it hard. */
-  :global(html.wm .tile-screen.is-tiled) .tile-body {
+  :global(html.wm .tile-screen) .tile-body {
     -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
     mask-image: linear-gradient(#000 calc(100% - 28px), transparent);
   }

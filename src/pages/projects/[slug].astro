@@ -46,18 +46,25 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
       </div>
     </nav>
 
-    <article class="pane case-buf is-focused" data-pane data-title="README.md" aria-labelledby="case-title">
+    <article
+      class="pane case-buf is-focused"
+      data-pane
+      data-title="README.md"
+      aria-labelledby="case-title"
+      transition:name={`card-${p.id}`}
+      transition:animate="initial"
+    >
       <header class="pane-bar">
         <span class="pane-title">README.md</span>
         <span class="pane-hint kb-only">
           <span class="kbd">j</span><span class="kbd">k</span> scroll · <span class="kbd">[</span><span class="kbd">]</span> prev/next ·
-          <span class="kbd">q</span> back
+          <span class="kbd">q</span> / <span class="kbd">Ctrl</span><span class="kbd">C</span> close
         </span>
       </header>
       <div class="pane-body case-body" data-scroll-root tabindex="-1">
         <div class="case-inner">
           <p class="crumb c-muted">~/projects/{p.id} · {p.data.year}</p>
-          <h1 id="case-title" transition:name={`proj-${p.id}`}>{p.data.name}</h1>
+          <h1 id="case-title">{p.data.name}</h1>
 
           <ul class="tags" role="list">
             {p.data.stack.map((s, i) => <li class="tag" style={`--c:${colors[i % colors.length]}`}>{s}</li>)}
@@ -183,6 +190,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
   }
   .case-buf {
     min-height: 60vh;
+    view-transition-class: card;
   }
   .case-buf .pane-hint {
     display: inline-flex;

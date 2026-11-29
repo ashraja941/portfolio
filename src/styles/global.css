@@ -420,6 +420,45 @@ html.wm [data-area='shell'] { grid-area: shell; }
   transform: translate(-50%, 0);
 }
 
+/* Opening a project: the clicked card grows into the case-study pane (and shrinks back on
+   return). Both carry the same view-transition-name; everything else crossfades quickly. */
+::view-transition-group(*.card) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  overflow: clip;
+  border-radius: var(--radius);
+}
+/* Contents keep their real size (pinned top-left) and the growing frame reveals them,
+   like a window opening, instead of the snapshot being stretched. */
+::view-transition-old(*.card),
+::view-transition-new(*.card) {
+  inset-inline-start: 0;
+  width: auto;
+  height: auto;
+  object-fit: none;
+  object-position: top left;
+}
+::view-transition-old(*.card) {
+  animation: vt-out 140ms ease-out both;
+}
+::view-transition-new(*.card) {
+  animation: vt-in 220ms ease-out 60ms both;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
 /* Theme switch crossfade (View Transitions API) */
 html.theme-anim::view-transition-old(root),
 html.theme-anim::view-transition-new(root) {
@@ -429,6 +468,11 @@ html.theme-anim::view-transition-new(root) {
 /* ---------- Motion preferences ---------- */
 
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
   *,
   *::before,
   *::after {

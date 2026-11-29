@@ -42,7 +42,7 @@ export const HELP: Array<{ group: string; keys: Array<[string[], string]> }> = [
       [['?'], 'this cheatsheet'],
       [[','], 'leader menu (which-key)'],
       [['t'], 'cycle colorscheme'],
-      [['Esc'], 'close / back to NORMAL'],
+      [['Esc'], 'close / back to NORMAL (also Ctrl C)'],
     ],
   },
   {
@@ -64,7 +64,7 @@ export const HELP: Array<{ group: string; keys: Array<[string[], string]> }> = [
     keys: [
       [['j', 'k'], 'scroll'],
       [['[', ']'], 'previous / next project'],
-      [['q'], 'back to projects (also Esc)'],
+      [['q'], 'close, back to projects (also Esc, Ctrl C)'],
     ],
   },
   {

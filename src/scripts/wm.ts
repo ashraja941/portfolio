@@ -1,10 +1,8 @@
 /**
  * Desktop behaviour for the home page: workspaces are stacked screens that scroll
  * like a normal page (mouse wheel, trackpad, touch, keyboard). This module tracks
- * the current workspace, moves pane focus, and tiles the projects screens with
- * a balanced BSP layout (see src/lib/tiling.ts).
+ * the current workspace, pages between screens and moves pane focus.
  */
-import { balancedLayout, type Rect } from '../lib/tiling';
 
 const WM_QUERY = '(min-width: 900px) and (min-height: 560px)';
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,7 +115,6 @@ export function initDesktop(signal: AbortSignal) {
     { passive: true, signal },
   );
 
-  initTiling(signal);
   initSettle(signal);
 
   let raf = 0;
@@ -128,7 +125,6 @@ export function initDesktop(signal: AbortSignal) {
       raf = requestAnimationFrame(() => {
         const want = window.matchMedia(WM_QUERY).matches;
         if (want !== isWM()) document.documentElement.classList.toggle('wm', want);
-        relayoutAll();
       });
     },
     { signal },
@@ -310,147 +306,5 @@ export function scrollBy(kind: 'down' | 'up' | 'half-down' | 'half-up' | 'top' |
       return window.scrollTo({ top: 0, behavior });
     case 'bottom':
       return window.scrollTo({ top: document.documentElement.scrollHeight, behavior });
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Tiling for the projects screen                                     */
-/* ------------------------------------------------------------------ */
-
-const ANIM_KEY = 'tiling-played';
-const GAPS = { gapsIn: 5, gapsOut: 0 }; // outer spacing comes from the page gap
-const OPEN_MS = 420; // Hyprland-like window open duration
-const WAVE_MS = 70; // delay between neighbouring cards in the open wave
-const BEZIER = 'cubic-bezier(0.05, 0.9, 0.1, 1.05)';
-
-const screens = () => [...document.querySelectorAll<HTMLElement>('[data-tile-screen]')];
-const tilesOf = (s: HTMLElement) => [...s.querySelectorAll<HTMLElement>(':scope > [data-tile]')];
-const boxOf = (s: HTMLElement): Rect => ({ x: 0, y: 0, w: s.clientWidth, h: s.clientHeight });
-const ids = (n: number) => Array.from({ length: n }, (_, i) => String(i));
-
-function place(el: HTMLElement, r: Rect) {
-  el.style.left = `${r.x}px`;
-  el.style.top = `${r.y}px`;
-  el.style.width = `${r.w}px`;
-  el.style.height = `${r.h}px`;
-}
-
-function layoutScreen(s: HTMLElement) {
-  const tiles = tilesOf(s);
-  const rects = balancedLayout(ids(tiles.length), boxOf(s), GAPS);
-  tiles.forEach((t, i) => {
-    t.getAnimations().forEach((a) => a.cancel());
-    t.classList.remove('is-pending');
-    const r = rects.get(String(i));
-    if (r) place(t, r);
-  });
-}
-
-function relayoutAll() {
-  for (const s of screens()) {
-    if (!isWM()) {
-      s.classList.remove('is-tiled');
-      tilesOf(s).forEach((t) => {
-        t.getAnimations().forEach((a) => a.cancel());
-        t.classList.remove('is-pending');
-        t.style.removeProperty('left');
-        t.style.removeProperty('top');
-        t.style.removeProperty('width');
-        t.style.removeProperty('height');
-      });
-    } else {
-      s.classList.add('is-tiled');
-      layoutScreen(s);
-    }
-  }
-}
-
-/**
- * Open the project windows in a diagonal wave: every card is already in its final grid
- * slot and pops open in place (Hyprland "popin": fade + scale from 92%), starting top-left
- * (the most important project) and sweeping to the bottom-right. Nothing moves or resizes.
- */
-function animateScreen(s: HTMLElement) {
-  const tiles = tilesOf(s);
-  layoutScreen(s);
-  // Row / column of each card from its final position.
-  const rows = [...new Set(tiles.map((t) => t.offsetTop))].sort((a, b) => a - b);
-  const cols = [...new Set(tiles.map((t) => t.offsetLeft))].sort((a, b) => a - b);
-  tiles.forEach((el) => {
-    const delay = (rows.indexOf(el.offsetTop) + cols.indexOf(el.offsetLeft)) * WAVE_MS;
-    el.classList.add('is-pending');
-    window.setTimeout(() => {
-      if (!isWM() || !s.classList.contains('is-tiled')) return;
-      el.classList.remove('is-pending');
-      el.animate(
-        [
-          { opacity: 0, transform: 'translateY(12px) scale(0.92)' },
-          { opacity: 1, transform: 'none' },
-        ],
-        { duration: OPEN_MS, easing: BEZIER },
-      );
-    }, delay);
-  });
-}
-
-// True only for the first page view of this document: a hard refresh replays the
-// animation, but soft navigations back from a case study (ClientRouter) do not.
-let firstView = true;
-const isHardReload = () => {
-  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  return nav?.type === 'reload';
-};
-
-function initTiling(signal: AbortSignal) {
-  const list = screens();
-  if (!list.length) return;
-  if (!isWM()) return relayoutAll();
-
-  let played = false;
-  try {
-    played = sessionStorage.getItem(ANIM_KEY) === '1';
-  } catch {
-    played = true; // no storage: don't risk replaying on every visit
-  }
-  // Decide once per page view: animate only on the first visit of the session.
-  const replay = firstView && isHardReload();
-  firstView = false;
-  const animate = (!played || replay) && !reduceMotion();
-
-  for (const s of list) {
-    s.classList.add('is-tiled');
-    if (!animate) {
-      layoutScreen(s);
-      continue;
-    }
-    // Final layout first (so nothing jumps), windows hidden until the screen is seen.
-    layoutScreen(s);
-    tilesOf(s).forEach((t) => t.classList.add('is-pending'));
-    let done = false;
-    const reveal = (play: boolean) => {
-      if (done) return;
-      done = true;
-      io.disconnect();
-      try {
-        sessionStorage.setItem(ANIM_KEY, '1');
-      } catch {
-        /* ignore */
-      }
-      if (play) animateScreen(s);
-      else layoutScreen(s);
-    };
-    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && reveal(true), { threshold: 0.3 });
-    io.observe(s);
-    // Focus arriving inside a still-hidden screen: play if it is on screen, otherwise show it immediately.
-    s.addEventListener(
-      'focusin',
-      () => {
-        if (performance.now() < lockUntil) return; // a smooth scroll is bringing it into view
-        const r = s.getBoundingClientRect();
-        reveal(r.top < window.innerHeight * 0.7 && r.bottom > 0);
-      },
-      { signal },
-    );
-    signal.addEventListener('abort', () => io.disconnect());
   }
 }
