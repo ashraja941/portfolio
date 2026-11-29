@@ -33,7 +33,7 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
     }
   </div>
   <span class="tile-open">
-    Read case study <span aria-hidden="true">→</span>
+    Read case study <span class="tile-arrow" aria-hidden="true">→</span>
     <span class="kbd kb-only" aria-hidden="true">↵</span>
   </span>
 </a>
@@ -104,6 +104,23 @@ const colors = ['var(--blue)', 'var(--purple)', 'var(--aqua)', 'var(--yellow)', 
   :global(html:not(.kb-nav)) .project-tile:hover .tile-open,
   .project-tile.is-focused .tile-open {
     color: var(--accent);
+  }
+  .tile-arrow {
+    display: inline-block;
+  }
+  .project-tile.is-focused .tile-arrow,
+  :global(html:not(.kb-nav)) .project-tile:hover .tile-arrow {
+    animation: nudge 1.4s var(--ease) infinite;
+  }
+  @keyframes nudge {
+    0%,
+    55%,
+    100% {
+      transform: none;
+    }
+    28% {
+      transform: translateX(4px);
+    }
   }
   /* Fixed-size windows: fade out text that does not fit instead of cutting it hard. */
   :global(html.wm .tile-screen) .tile-body {
