@@ -4,7 +4,7 @@
  * the current workspace, moves pane focus, and tiles the projects screens with
  * a balanced BSP layout (see src/lib/tiling.ts).
  */
-import { balancedLayout, balancedSteps, type Rect } from '../lib/tiling';
+import { balancedLayout, type Rect } from '../lib/tiling';
 
 const WM_QUERY = '(min-width: 900px) and (min-height: 560px)';
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -319,9 +319,8 @@ export function scrollBy(kind: 'down' | 'up' | 'half-down' | 'half-up' | 'top' |
 
 const ANIM_KEY = 'tiling-played';
 const GAPS = { gapsIn: 5, gapsOut: 0 }; // outer spacing comes from the page gap
-const OPEN_MS = 420; // Hyprland-like window open / move duration
-const STEP_MS = 300; // each level of splits starts this long after the previous one
-const LAST_STAGGER_MS = 90; // the final level splits window by window, this far apart
+const OPEN_MS = 420; // Hyprland-like window open duration
+const WAVE_MS = 70; // delay between neighbouring cards in the open wave
 const BEZIER = 'cubic-bezier(0.05, 0.9, 0.1, 1.05)';
 
 const screens = () => [...document.querySelectorAll<HTMLElement>('[data-tile-screen]')];
@@ -367,59 +366,30 @@ function relayoutAll() {
 }
 
 /**
- * Open the windows level by level: one window fills the screen, then every window splits
- * at the same time (1 → 2 → 4 → 8). Windows that already exist move/resize to their half;
- * the new half pops in (Hyprland "popin 80%").
+ * Open the project windows in a diagonal wave: every card is already in its final grid
+ * slot and pops open in place (Hyprland "popin": fade + scale from 92%), starting top-left
+ * (the most important project) and sweeping to the bottom-right. Nothing moves or resizes.
  */
 function animateScreen(s: HTMLElement) {
   const tiles = tilesOf(s);
-  const steps = balancedSteps(tiles.length, boxOf(s), GAPS);
-  const shown = new Set<number>();
-  const apply = (i: number, to: Rect) => {
-    if (!isWM() || !s.classList.contains('is-tiled')) return;
-    const el = tiles[i]!;
-    if (shown.has(i)) {
-      const from = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
-      el.getAnimations().forEach((a) => a.cancel());
-      place(el, to);
+  layoutScreen(s);
+  // Row / column of each card from its final position.
+  const rows = [...new Set(tiles.map((t) => t.offsetTop))].sort((a, b) => a - b);
+  const cols = [...new Set(tiles.map((t) => t.offsetLeft))].sort((a, b) => a - b);
+  tiles.forEach((el) => {
+    const delay = (rows.indexOf(el.offsetTop) + cols.indexOf(el.offsetLeft)) * WAVE_MS;
+    el.classList.add('is-pending');
+    window.setTimeout(() => {
+      if (!isWM() || !s.classList.contains('is-tiled')) return;
+      el.classList.remove('is-pending');
       el.animate(
         [
-          { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` },
-          { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px` },
+          { opacity: 0, transform: 'translateY(12px) scale(0.92)' },
+          { opacity: 1, transform: 'none' },
         ],
         { duration: OPEN_MS, easing: BEZIER },
       );
-    } else {
-      shown.add(i);
-      place(el, to);
-      el.classList.remove('is-pending');
-      el.animate([{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'scale(1)' }], {
-        duration: OPEN_MS,
-        easing: BEZIER,
-      });
-    }
-  };
-  const last = steps.length - 1;
-  steps.forEach((step, k) => {
-    const at = k * STEP_MS;
-    if (k < last) {
-      window.setTimeout(() => step.forEach((to, i) => apply(i, to)), at);
-      return;
-    }
-    // Final level: the windows split one after another (reading order) instead of all at once.
-    const prev = steps[k - 1];
-    const parents = prev ? [...prev.keys()].sort((m, n) => m - n) : [];
-    const groupOf = (r: Rect) => {
-      if (!prev) return 0;
-      const cx = r.x + r.w / 2;
-      const cy = r.y + r.h / 2;
-      const p = parents.find((pi) => {
-        const q = prev.get(pi)!;
-        return cx >= q.x && cx <= q.x + q.w && cy >= q.y && cy <= q.y + q.h;
-      });
-      return p === undefined ? 0 : parents.indexOf(p);
-    };
-    step.forEach((to, i) => window.setTimeout(() => apply(i, to), at + groupOf(to) * LAST_STAGGER_MS));
+    }, delay);
   });
 }
 

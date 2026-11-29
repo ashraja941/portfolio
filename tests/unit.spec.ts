@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { Dwindle, balancedLayout, balancedSteps, dwindleLayout, type Rect } from '../src/lib/tiling';
+import { Dwindle, balancedLayout, dwindleLayout, type Rect } from '../src/lib/tiling';
 import { splitMetrics } from '../src/lib/text';
 
 const BOX: Rect = { x: 0, y: 0, w: 1400, h: 820 };
@@ -97,25 +97,4 @@ test.describe('balanced tiling', () => {
       expect(Math.max(...areas) / Math.min(...areas)).toBeLessThan(1.15);
     });
   }
-});
-
-test.describe('parallel split animation steps', () => {
-  test('8 windows split level by level: 1 → 2 → 4 → 8, ending on the final layout', () => {
-    const box = { x: 0, y: 0, w: 2560, h: 1280 };
-    const steps = balancedSteps(8, box);
-    expect(steps.map((m) => m.size)).toEqual([1, 2, 4, 8]);
-    expect(steps[0]!.get(0)).toEqual(box);
-    const final = balancedLayout(['0', '1', '2', '3', '4', '5', '6', '7'], box);
-    for (const [i, r] of steps.at(-1)!) expect(r).toEqual(final.get(String(i)));
-  });
-
-  test('every window at a step lies inside the window it split from', () => {
-    const steps = balancedSteps(7, { x: 0, y: 0, w: 1400, h: 820 });
-    for (let k = 1; k < steps.length; k++) {
-      for (const r of steps[k]!.values()) {
-        const parent = [...steps[k - 1]!.values()].find((p) => r.x >= p.x - 6 && r.y >= p.y - 6 && r.x + r.w <= p.x + p.w + 6 && r.y + r.h <= p.y + p.h + 6);
-        expect(parent).toBeTruthy();
-      }
-    }
-  });
 });
