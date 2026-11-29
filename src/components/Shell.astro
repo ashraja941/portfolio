@@ -19,6 +19,7 @@ const suggestions = ['help', 'ls projects', 'open snooze', 'cat about', 'theme',
       <span class="c-accent" aria-hidden="true">❯</span>
       <span class="sr-only">command</span>
     </label>
+    <span class="cursor shell-idle" aria-hidden="true"></span>
     <input
       id="shell-input"
       class="shell-input"
@@ -108,6 +109,14 @@ const suggestions = ['help', 'ls projects', 'open snooze', 'cat about', 'theme',
   }
   [data-shell-cwd] {
     margin: 0 0.5ch;
+  }
+  /* Idle prompt: a blinking block while the shell waits; the real caret takes over on focus. */
+  .shell-idle {
+    display: none;
+    margin-right: -0.2rem;
+  }
+  .shell-form:not(:focus-within):has(.shell-input:placeholder-shown) .shell-idle {
+    display: inline-block;
   }
   .shell-input {
     flex: 1;

@@ -401,6 +401,75 @@ html.wm [data-area='neo'] { grid-area: neo; }
 html.wm [data-area='hl'] { grid-area: hl; }
 html.wm [data-area='shell'] { grid-area: shell; }
 
+/* ---------- Small ambient motion ---------- */
+
+/* A terminal block cursor: hard on/off blink, like a real TTY. */
+.cursor {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.15em;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  border-radius: 1px;
+  animation: blink 1.06s steps(1) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* A live-status dot with a ring that ripples out of it. The element must be positioned. */
+.pulse-dot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.pulse-ring::after,
+.pulse-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  pointer-events: none;
+  animation: ripple var(--pulse-dur, 2.4s) ease-out infinite;
+}
+@keyframes ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* A check mark that draws itself (copy feedback). */
+.check-draw {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  animation: draw 260ms 60ms ease-out forwards;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 /* ---------- Toast ---------- */
 
 .toast {
@@ -486,6 +555,17 @@ html.theme-anim::view-transition-new(root) {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  /* Ambient loops: solid cursor, still dots, check shown at once. */
+  .cursor {
+    animation: none !important;
+  }
+  .pulse-ring::after,
+  .pulse-dot::after {
+    display: none;
+  }
+  .check-draw {
+    stroke-dashoffset: 0;
   }
 }
 

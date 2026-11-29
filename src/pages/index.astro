@@ -70,7 +70,7 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
       <Pane title="ping">
         <div class="ping">
           <p class="c-muted">$ ping {user}</p>
-          <p>PING {user} ({profile.location}): 56 data bytes</p>
+          <p class="ping-head"><span class="pulse-dot" aria-hidden="true"></span>PING {user} ({profile.location}): 56 data bytes</p>
           <p>
             64 bytes from <span class="c-yellow">email</span>:
             <a href={`mailto:${c.email}`} data-copy-email title="Click to copy">{c.email}</a>
@@ -86,6 +86,7 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
           </p>
           <p class="c-muted">--- {user} ping statistics ---</p>
           <p class="c-muted">3 channels open, 0% packet loss</p>
+          <p class="ping-prompt" aria-hidden="true"><span class="c-muted">$</span> <span class="cursor"></span></p>
         </div>
         <div class="contact-actions">
           <a class="btn btn-primary" href={`mailto:${c.email}`}>Email me</a>
@@ -161,6 +162,14 @@ const fileName = (degree: string) => `${degree.toLowerCase().replace(/[^a-z]/g, 
     font-size: 0.88rem;
     display: grid;
     gap: 2px;
+  }
+  .ping-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .ping-prompt {
+    margin-top: 6px;
   }
   .ping a {
     word-break: break-all;
