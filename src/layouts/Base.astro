@@ -82,6 +82,16 @@ const jsonLd = {
         } catch {}
         if (!window.__portfolioBoot) {
           window.__portfolioBoot = true;
+          // Carry layout/theme classes onto the incoming page *before* the swap, so the router
+          // scrolls to #hash in the final layout (otherwise the card-close transition aims at
+          // the wrong spot and snaps at the end).
+          document.addEventListener('astro:before-swap', (e) => {
+            const cur = document.documentElement;
+            const next = e.newDocument.documentElement;
+            next.dataset.theme = cur.dataset.theme;
+            next.classList.add('js');
+            next.classList.toggle('wm', cur.classList.contains('wm'));
+          });
           document.addEventListener('astro:after-swap', apply);
         }
       })();

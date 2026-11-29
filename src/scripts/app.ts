@@ -110,3 +110,31 @@ function initPage() {
 }
 
 document.addEventListener('astro:page-load', initPage);
+
+/*
+ * Never swallow a click during a page transition. While a view transition runs, Chrome
+ * sends every click to <html>, so a click on a project card mid-animation did nothing.
+ * Instead: end the transition at once and click whatever is really under the pointer.
+ */
+let runningTransition: ViewTransition | undefined;
+document.addEventListener('astro:before-swap', (e) => {
+  const vt = (e as Event & { viewTransition?: ViewTransition }).viewTransition;
+  if (!vt || typeof vt.skipTransition !== 'function') return;
+  runningTransition = vt;
+  vt.finished.finally(() => {
+    if (runningTransition === vt) runningTransition = undefined;
+  });
+});
+document.addEventListener(
+  'click',
+  (e) => {
+    const vt = runningTransition;
+    if (!vt || e.target !== document.documentElement || e.button !== 0) return;
+    const { clientX: x, clientY: y } = e;
+    vt.skipTransition();
+    vt.finished.finally(() =>
+      requestAnimationFrame(() => document.elementFromPoint(x, y)?.closest<HTMLElement>('a[href], button')?.click()),
+    );
+  },
+  true,
+);

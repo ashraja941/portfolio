@@ -315,3 +315,38 @@ test('one wheel gesture pages to the next screen and back', async ({ page }) => 
   await expect.poll(y).toBe(0);
   await expect(wsCurrent(page)).toHaveAttribute('data-ws-link', 'home');
 });
+
+test('closing a project lands on the grid directly (no correction jump)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(HOME + 'projects/gemma-text-to-sql/');
+  const positions = await page.evaluate(
+    () =>
+      new Promise<number[]>((res) => {
+        const seen: number[] = [];
+        const s = performance.now();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+        const tick = () => {
+          const y = Math.round(window.scrollY);
+          if (y !== seen.at(-1)) seen.push(y);
+          if (performance.now() - s < 1200) requestAnimationFrame(tick);
+          else res(seen);
+        };
+        tick();
+      }),
+  );
+  // From the top of the project page straight to the projects grid: one move, no second correction.
+  expect(positions.filter((y) => y > 0)).toHaveLength(1);
+});
+
+test('a click during the close animation is not swallowed', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(HOME + '#projects');
+  const box = (await page.locator('[data-tile]').nth(1).boundingBox())!;
+  await page.locator('[data-tile]').nth(6).click();
+  await expect(page).toHaveURL(/projects\/.+\/$/);
+  await page.waitForTimeout(500);
+  await page.keyboard.press('Control+c');
+  await page.waitForTimeout(80); // mid-transition
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page).toHaveURL(/projects\/meal-planning-assistant\/$/, { timeout: 1500 });
+});
