@@ -164,7 +164,7 @@ test('all projects tile on one screen, most important top-left', async ({ page }
   expect(new Set(boxes.map((b) => b.y)).size).toBe(2); // two rows
 });
 
-test('tiling animates once per session, not again after returning from a project', async ({ page }) => {
+test('tiling animates on load and refresh, not again after returning from a project', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(HOME);
   await page.keyboard.press('3');
@@ -181,9 +181,12 @@ test('tiling animates once per session, not again after returning from a project
   }));
   expect(state).toEqual({ pending: 0, running: 0 });
 
+  // A hard refresh replays it on purpose.
   await page.reload();
-  const pendingAfterReload = await page.locator('[data-tile].is-pending').count();
-  expect(pendingAfterReload).toBe(0);
+  await expect
+    .poll(() => page.evaluate(() => [...document.querySelectorAll('[data-tile]')].some((t) => t.classList.contains('is-pending') || t.getAnimations().length > 0)), { timeout: 3000 })
+    .toBe(true);
+  await expect(page.locator('[data-tile].is-pending')).toHaveCount(0, { timeout: 5000 });
 });
 
 /* ---------------- Mouse ---------------- */

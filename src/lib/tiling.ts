@@ -136,17 +136,44 @@ export function dwindleLayout(ids: string[], box: Rect, gaps?: Gaps): Map<string
  * slots in reading order (top-to-bottom, then left-to-right), so the first id is top-left.
  */
 export function balancedLayout(ids: string[], box: Rect, gaps: Gaps = { gapsIn: 5, gapsOut: 0 }): Map<string, Rect> {
-  if (!ids.length) return new Map();
+  const steps = balancedSteps(ids.length, box, gaps);
+  const last = steps.at(-1) ?? new Map<number, Rect>();
+  return new Map(ids.map((id, i) => [id, last.get(i)!]));
+}
+
+/**
+ * The balanced tree, one depth at a time (for the open animation). Step 0 is one window
+ * covering everything; at each next step *every* window splits at once, so 8 windows
+ * take 4 steps (1 → 2 → 4 → 8) instead of 8. Each map goes from a window's final
+ * reading-order index to its rectangle at that step; a group of windows is shown by
+ * its first window in reading order. The last step is the final layout.
+ */
+export function balancedSteps(n: number, box: Rect, gaps: Gaps = { gapsIn: 5, gapsOut: 0 }): Array<Map<number, Rect>> {
+  if (n < 1) return [];
   const area = inset(box, gaps.gapsOut);
-  let slot = 0;
-  const build = (n: number, r: Rect): Node => {
-    if (n === 1) return { kind: 'leaf', id: String(slot++) };
-    const na = Math.ceil(n / 2);
+  let next = 0;
+  const build = (count: number, r: Rect): Node => {
+    if (count === 1) return { kind: 'leaf', id: String(next++) };
+    const na = Math.ceil(count / 2);
     const sideBySide = r.w > r.h;
-    const ratio = na / n;
+    const ratio = na / count;
     const [ra, rb] = splitRect(r, sideBySide, ratio);
-    return { kind: 'split', sideBySide, ratio, a: build(na, ra), b: build(n - na, rb) };
+    return { kind: 'split', sideBySide, ratio, a: build(na, ra), b: build(count - na, rb) };
   };
-  const slots = [...place(build(ids.length, area), area, gaps.gapsIn).values()].sort((p, q) => p.y - q.y || p.x - q.x);
-  return new Map(ids.map((id, i) => [id, slots[i]!]));
+  const tree = build(n, area);
+  // Reading order of the final windows: top-to-bottom, then left-to-right.
+  const final = place(tree, area, gaps.gapsIn);
+  const rank = new Map([...final.entries()].sort(([, p], [, q]) => p.y - q.y || p.x - q.x).map(([id], i) => [id, i]));
+  const firstOf = (node: Node): number =>
+    node.kind === 'leaf' ? rank.get(node.id)! : Math.min(firstOf(node.a), firstOf(node.b));
+  const depth = (node: Node): number => (node.kind === 'leaf' ? 0 : 1 + Math.max(depth(node.a), depth(node.b)));
+  const cut = (node: Node, d: number): Node =>
+    node.kind === 'leaf' || d === 0 ? { kind: 'leaf', id: String(firstOf(node)) } : { ...node, a: cut(node.a, d - 1), b: cut(node.b, d - 1) };
+  const steps: Array<Map<number, Rect>> = [];
+  for (let d = 0; d <= depth(tree); d++) {
+    const m = new Map<number, Rect>();
+    for (const [id, r] of place(cut(tree, d), area, gaps.gapsIn)) m.set(Number(id), r);
+    steps.push(m);
+  }
+  return steps;
 }

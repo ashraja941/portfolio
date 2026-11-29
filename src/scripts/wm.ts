@@ -4,7 +4,7 @@
  * the current workspace, moves pane focus, and tiles the projects screens with
  * a balanced BSP layout (see src/lib/tiling.ts).
  */
-import { balancedLayout, type Rect } from '../lib/tiling';
+import { balancedLayout, balancedSteps, type Rect } from '../lib/tiling';
 
 const WM_QUERY = '(min-width: 900px) and (min-height: 560px)';
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -320,7 +320,7 @@ export function scrollBy(kind: 'down' | 'up' | 'half-down' | 'half-up' | 'top' |
 const ANIM_KEY = 'tiling-played';
 const GAPS = { gapsIn: 5, gapsOut: 0 }; // outer spacing comes from the page gap
 const OPEN_MS = 420; // Hyprland-like window open / move duration
-const STAGGER_MS = 300; // windows open one after another
+const STEP_MS = 300; // each level of splits starts this long after the previous one
 const BEZIER = 'cubic-bezier(0.05, 0.9, 0.1, 1.05)';
 
 const screens = () => [...document.querySelectorAll<HTMLElement>('[data-tile-screen]')];
@@ -365,39 +365,52 @@ function relayoutAll() {
   }
 }
 
-/** Open the windows one by one; existing windows re-tile to make room (balanced BSP). */
+/**
+ * Open the windows level by level: one window fills the screen, then every window splits
+ * at the same time (1 → 2 → 4 → 8). Windows that already exist move/resize to their half;
+ * the new half pops in (Hyprland "popin 80%").
+ */
 function animateScreen(s: HTMLElement) {
   const tiles = tilesOf(s);
-  tiles.forEach((_t, i) => {
+  const steps = balancedSteps(tiles.length, boxOf(s), GAPS);
+  const shown = new Set<number>();
+  steps.forEach((step, k) => {
     window.setTimeout(() => {
       if (!isWM() || !s.classList.contains('is-tiled')) return;
-      const rects = balancedLayout(ids(i + 1), boxOf(s), GAPS);
-      // Existing windows move/resize from wherever they are right now.
-      for (let j = 0; j < i; j++) {
-        const el = tiles[j]!;
-        const from = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
-        el.getAnimations().forEach((a) => a.cancel());
-        const to = rects.get(String(j))!;
-        place(el, to);
-        el.animate(
-          [
-            { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` },
-            { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px` },
-          ],
-          { duration: OPEN_MS, easing: BEZIER },
-        );
+      for (const [i, to] of step) {
+        const el = tiles[i]!;
+        if (shown.has(i)) {
+          const from = { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight };
+          el.getAnimations().forEach((a) => a.cancel());
+          place(el, to);
+          el.animate(
+            [
+              { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` },
+              { left: `${to.x}px`, top: `${to.y}px`, width: `${to.w}px`, height: `${to.h}px` },
+            ],
+            { duration: OPEN_MS, easing: BEZIER },
+          );
+        } else {
+          shown.add(i);
+          place(el, to);
+          el.classList.remove('is-pending');
+          el.animate([{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'scale(1)' }], {
+            duration: OPEN_MS,
+            easing: BEZIER,
+          });
+        }
       }
-      // The new window pops in (Hyprland "popin 80%").
-      const el = tiles[i]!;
-      place(el, rects.get(String(i))!);
-      el.classList.remove('is-pending');
-      el.animate([{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'scale(1)' }], {
-        duration: OPEN_MS,
-        easing: BEZIER,
-      });
-    }, i * STAGGER_MS);
+    }, k * STEP_MS);
   });
 }
+
+// True only for the first page view of this document: a hard refresh replays the
+// animation, but soft navigations back from a case study (ClientRouter) do not.
+let firstView = true;
+const isHardReload = () => {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === 'reload';
+};
 
 function initTiling(signal: AbortSignal) {
   const list = screens();
@@ -411,7 +424,9 @@ function initTiling(signal: AbortSignal) {
     played = true; // no storage: don't risk replaying on every visit
   }
   // Decide once per page view: animate only on the first visit of the session.
-  const animate = !played && !reduceMotion();
+  const replay = firstView && isHardReload();
+  firstView = false;
+  const animate = (!played || replay) && !reduceMotion();
 
   for (const s of list) {
     s.classList.add('is-tiled');
